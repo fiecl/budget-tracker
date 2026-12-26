@@ -1,0 +1,405 @@
+@if (error(); as err) {
+  <div class="mb-6 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 p-4 text-sm">{{ err }}</div>
+}
+
+<!-- Month Picker -->
+<section class="card mb-6">
+  <div class="flex flex-col md:flex-row items-start md:items-center gap-4 justify-between">
+    <div>
+      <h2 class="section-title">Monthly View</h2>
+      <p class="text-xs text-slate-500">Pick a month to see remaining savings after debts &amp; expenses</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <div>
+        <label class="label">Month</label>
+        <select class="input" [ngModel]="selectedMonth()" (ngModelChange)="selectedMonth.set($event); onMonthChange()">
+          @for (m of months; track m.v) { <option [value]="m.v">{{ m.n }}</option> }
+        </select>
+      </div>
+      <div>
+        <label class="label">Year</label>
+        <select class="input" [ngModel]="selectedYear()" (ngModelChange)="selectedYear.set($event); onMonthChange()">
+          @for (y of years; track y) { <option [value]="y">{{ y }}</option> }
+        </select>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Monthly summary KPIs -->
+@if (monthly(); as m) {
+<section class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+  <div class="card anim-delay-0 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Net Salary</div>
+    <div class="mt-2 text-xl font-bold text-slate-900 dark:text-slate-100">{{ formatMoney(m.totalSalaries) }}</div>
+  </div>
+  <div class="card anim-delay-1 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Debt</div>
+    <div class="mt-2 text-xl font-bold text-rose-600">−{{ formatMoney(m.totalMonthlyDebt) }}</div>
+  </div>
+  <div class="card anim-delay-2 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bills</div>
+    <div class="mt-2 text-xl font-bold text-amber-700">−{{ formatMoney(m.totalMonthlyBills) }}</div>
+  </div>
+  <div class="card anim-delay-3 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Expenses</div>
+    <div class="mt-2 text-xl font-bold text-amber-600">−{{ formatMoney(m.totalExpenses) }}</div>
+  </div>
+  <div class="card anim-delay-4 card-hover col-span-2 lg:col-span-1"
+       [class.bg-gradient-to-br]="true"
+       [ngClass]="m.remaining >= 0 ? 'from-brand-600 to-brand-700 text-white border-transparent shadow-brand-500/30 hover:shadow-brand-500/50' : 'from-rose-600 to-rose-700 text-white border-transparent shadow-rose-500/30 hover:shadow-rose-500/50'">
+    <div class="text-xs font-semibold uppercase tracking-wider opacity-90">Remaining</div>
+    <div class="mt-2 text-xl font-bold">{{ formatMoney(m.remaining) }}</div>
+    <div class="mt-1 text-xs opacity-90">Salary − debt − bills − expenses</div>
+  </div>
+</section>
+
+<!-- Bill budget vs linked spend breakdown -->
+@if (m.billBreakdown && m.billBreakdown.length > 0) {
+<section class="card mb-6">
+  <div class="mb-4">
+    <h2 class="section-title">Bills — Budget vs. Linked Spend</h2>
+    <p class="text-xs text-slate-500 dark:text-slate-400">
+      Linked expenses count <strong>against</strong> the budget, not on top. If linked spend exceeds budget, the overage shows up.
+    </p>
+  </div>
+  <div class="space-y-3">
+    @for (row of m.billBreakdown; track row.billId) {
+      <div class="rounded-xl p-3 border"
+           [ngClass]="row.overBudget
+             ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-700'
+             : 'bg-slate-50 dark:bg-slate-700/40 border-slate-100 dark:border-slate-600'">
+        <div class="flex items-center justify-between mb-1 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-slate-800 dark:text-slate-100">{{ row.billName }}</span>
+            <span class="pill">{{ row.category }}</span>
+            @if (row.overBudget) {
+              <span class="pill bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300">Over budget</span>
+            }
+          </div>
+          <div class="text-right">
+            <div class="font-semibold text-slate-800 dark:text-slate-100">
+              {{ formatMoney(row.effective) }}
+              <span class="text-xs font-normal text-slate-500 dark:text-slate-400">deducted</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 mb-1 flex justify-between">
+          <span>Spent (linked): <strong class="text-amber-700 dark:text-amber-400">{{ formatMoney(row.linkedSpent) }}</strong></span>
+          <span>Budget: <strong>{{ formatMoney(row.budget) }}</strong></span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
+          <div class="h-full"
+               [ngClass]="row.overBudget ? 'bg-gradient-to-r from-rose-400 to-rose-600' : 'bg-gradient-to-r from-brand-400 to-brand-600'"
+               [style.width.%]="percent(row.linkedSpent, row.budget)"></div>
+        </div>
+      </div>
+    }
+    @if (m.unlinkedExpenses > 0) {
+      <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 p-3 text-sm">
+        <div class="flex items-center justify-between">
+          <span class="font-medium text-amber-800 dark:text-amber-300">+ Unlinked adhoc expenses</span>
+          <span class="font-semibold text-amber-700 dark:text-amber-400">{{ formatMoney(m.unlinkedExpenses) }}</span>
+        </div>
+        <div class="text-xs text-amber-700 dark:text-amber-400 mt-1">Added on top — not covered by any bill's budget.</div>
+      </div>
+    }
+  </div>
+</section>
+}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+  <!-- Expenses for the month -->
+  <section class="card">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <h2 class="section-title">Expenses this month</h2>
+        <p class="text-xs text-slate-500">Adhoc bills, food, etc.</p>
+      </div>
+      <span class="pill bg-amber-100 text-amber-800">{{ m.expenses.length }}</span>
+    </div>
+    <div class="grid grid-cols-12 gap-2 mb-4">
+      <div class="col-span-5"><label class="label">What</label><input class="input" [(ngModel)]="newExpense.name" placeholder="e.g. Groceries" /></div>
+      <div class="col-span-3"><label class="label">Category</label>
+        <select class="input" [(ngModel)]="newExpense.category">
+          <option value="" disabled>Choose…</option>
+          @for (c of expenseCategories; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </div>
+      <div class="col-span-2"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="newExpense.amount" min="0" /></div>
+      <div class="col-span-2"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="newExpense.expenseDate" /></div>
+      <div class="col-span-12">
+        <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional — counts against that bill's budget instead of adding on top)</span></label>
+        <select class="input" [(ngModel)]="newExpense.monthlyBillId">
+          <option [ngValue]="null">— Not linked (adhoc) —</option>
+          @for (b of bills(); track b.id) {
+            <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
+          }
+        </select>
+      </div>
+      <div class="col-span-12"><button class="btn-primary w-full" (click)="addExpense()">+ Add expense</button></div>
+    </div>
+    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+      @for (e of m.expenses; track trackById($index, e)) {
+        <div class="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ e.name }}</div>
+            <div class="flex items-center gap-2 mt-1 flex-wrap">
+              <span class="pill">{{ e.category }}</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400">{{ e.expenseDate }}</span>
+              @if (billNameFor(e.monthlyBillId); as linkedBill) {
+                <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                  </svg>
+                  {{ linkedBill }}
+                </span>
+              }
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="font-semibold text-amber-600">{{ formatMoney(e.amount) }}</div>
+            <button class="btn-danger px-2.5 py-1.5 text-xs" (click)="removeExpense(e)">Remove</button>
+          </div>
+        </div>
+      } @empty { <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No expenses for this month.</div> }
+    </div>
+  </section>
+
+  <!-- By category -->
+  <section class="card">
+    <div class="mb-5">
+      <h2 class="section-title">By Category</h2>
+      <p class="text-xs text-slate-500">Where your money went this month</p>
+    </div>
+    @if (expensesByCategoryArray().length === 0) {
+      <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No expenses to break down.</div>
+    } @else {
+      <div class="space-y-3">
+        @for (row of expensesByCategoryArray(); track row.category) {
+          <div>
+            <div class="flex items-center justify-between mb-1 text-sm">
+              <span class="font-medium text-slate-700 dark:text-slate-200">{{ row.category }}</span>
+              <span class="font-semibold">{{ formatMoney(row.amount) }}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-amber-400 to-amber-600"
+                   [style.width.%]="percent(row.amount, m.totalExpenses)"></div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>
+}
+
+<!-- Debt Timeline -->
+<section class="card mb-6 relative overflow-hidden">
+  <!-- Decorative glow -->
+  <div class="absolute -top-20 -right-20 w-64 h-64 bg-brand-200/20 dark:bg-brand-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+  <div class="relative flex items-center justify-between mb-5 flex-wrap gap-3">
+    <div>
+      <h2 class="section-title flex items-center gap-2">
+        <svg class="w-5 h-5 text-brand-600 dark:text-brand-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <path d="M16 2v4M8 2v4M3 10h18"/>
+        </svg>
+        Debt Timeline
+      </h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Each bar shows when a debt will be fully paid off. Hover for details.</p>
+    </div>
+    <div class="flex items-center gap-4 text-sm">
+      <div class="text-right">
+        <div class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total monthly</div>
+        <div class="font-bold text-rose-600 dark:text-rose-400">{{ formatMoney(totalMonthlyDebt()) }}</div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total remaining</div>
+        <div class="font-bold text-slate-900 dark:text-slate-100">{{ formatMoney(totalRemainingDebt()) }}</div>
+      </div>
+    </div>
+  </div>
+
+  @if (debtTimeline().items.length === 0) {
+    <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-10">No active debts — nothing to visualize. 🎉</div>
+  } @else {
+    <!-- Axis tick labels -->
+    <div class="relative pl-40 pr-6 mb-3 h-5 hidden sm:block">
+      @for (t of timelineAxisLabels(); track t.monthIndex) {
+        <div class="absolute text-[10px] text-slate-400 dark:text-slate-500 -translate-x-1/2"
+             [style.left.%]="t.leftPercent">
+          {{ t.label }}
+        </div>
+      }
+    </div>
+
+    <!-- Bars -->
+    <div class="space-y-3 relative">
+      @for (item of debtTimeline().items; track item.id; let i = $index) {
+        <div class="group flex items-center gap-3 animate-fade-in-up"
+             [class]="'anim-delay-' + i">
+          <!-- Label column -->
+          <div class="w-36 sm:w-40 shrink-0 min-w-0">
+            <div class="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{{ item.name }}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ item.category }}</div>
+          </div>
+
+          <!-- Bar track -->
+          <div class="relative flex-1 h-10 rounded-xl bg-slate-100 dark:bg-slate-700/60">
+            <!-- Actual bar — overflow-hidden so interior text clips cleanly at bar's edge -->
+            <div class="absolute inset-y-0 left-0 rounded-xl bg-gradient-to-r shadow-lg animate-bar-grow transition-all duration-300 group-hover:brightness-110 group-hover:shadow-xl overflow-hidden"
+                 [class]="item.gradient + ' anim-delay-' + i"
+                 [style.width.%]="item.widthPercent">
+              <!-- Shine overlay -->
+              <div class="absolute inset-0 bg-gradient-to-r from-white/10 via-white/0 to-white/20 pointer-events-none"></div>
+              <!-- Inside text: show both labels only when bar has room (>= 30%) -->
+              @if (item.widthPercent >= 30) {
+                <div class="relative flex items-center justify-between h-full px-3 text-white">
+                  <span class="text-[11px] font-bold tracking-tight drop-shadow">
+                    {{ item.remainingMonths }} {{ item.remainingMonths === 1 ? 'mo' : 'mos' }}
+                  </span>
+                  <span class="text-[11px] font-semibold tracking-tight drop-shadow hidden md:inline">
+                    {{ formatMoney(item.monthlyPayment) }}/mo
+                  </span>
+                </div>
+              } @else if (item.widthPercent >= 12) {
+                <!-- Medium bar: show only month count, centered -->
+                <div class="relative flex items-center justify-center h-full px-2 text-white">
+                  <span class="text-[11px] font-bold tracking-tight drop-shadow">
+                    {{ item.remainingMonths }}{{ item.remainingMonths === 1 ? 'mo' : 'mos' }}
+                  </span>
+                </div>
+              }
+              <!-- For very narrow bars (< 12%): nothing inside — all info goes outside -->
+            </div>
+
+            <!-- End date marker + fallback labels for short bars -->
+            <div class="absolute top-1/2 -translate-y-1/2 flex items-center gap-2 transition-all duration-300 group-hover:scale-105 whitespace-nowrap pointer-events-none"
+                 [style.left.%]="item.widthPercent">
+              <div class="w-0.5 h-10 bg-slate-800 dark:bg-slate-200 rounded-full ml-1 shrink-0"></div>
+              <div class="px-2 py-0.5 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[10px] font-bold shadow-md shrink-0">
+                {{ item.endLabel }}
+              </div>
+              <!-- Overflow labels: only when bar is too narrow to hold them inside -->
+              @if (item.widthPercent < 30) {
+                <div class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 shrink-0 hidden md:flex md:items-center md:gap-1">
+                  @if (item.widthPercent < 12) {
+                    <span>{{ item.remainingMonths }}{{ item.remainingMonths === 1 ? 'mo' : 'mos' }}</span>
+                    <span class="text-slate-400 dark:text-slate-500">·</span>
+                  }
+                  <span class="font-medium text-slate-500 dark:text-slate-400">{{ formatMoney(item.monthlyPayment) }}/mo</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- "Now" marker + legend -->
+    <div class="pl-40 pr-6 mt-4 flex items-center justify-between text-[11px]">
+      <div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+        <div class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></div>
+        Now
+      </div>
+      <div class="text-slate-400 dark:text-slate-500">
+        Last payoff: <strong class="text-slate-700 dark:text-slate-200">{{ lastPayoffLabel() }}</strong>
+      </div>
+    </div>
+  }
+</section>
+
+<!-- Forecast -->
+<section class="card">
+  <div class="flex items-center justify-between mb-5">
+    <div>
+      <h2 class="section-title">Forecast</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Projected monthly net + total savings balance, starting from current savings of
+        <strong class="text-indigo-700 dark:text-indigo-400">{{ formatMoney(startingSavings()) }}</strong>.
+        Assumes no new expenses.
+      </p>
+    </div>
+    <div>
+      <label class="label">Horizon</label>
+      <select class="input !py-2" [ngModel]="forecastMonths()" (ngModelChange)="forecastMonths.set($event); refresh()">
+        <option [value]="6">6 months</option>
+        <option [value]="12">12 months</option>
+        <option [value]="24">24 months</option>
+        <option [value]="36">36 months</option>
+      </select>
+    </div>
+  </div>
+
+  @if (payoffMilestones().length > 0) {
+    <div class="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700 p-4">
+      <div class="text-sm font-semibold text-emerald-800 dark:text-emerald-300 mb-1">Debt payoff milestones 🎉</div>
+      <ul class="text-sm text-emerald-700 dark:text-emerald-200 space-y-0.5">
+        @for (ms of payoffMilestones(); track trackByYm($index, ms)) {
+          <li>
+            • In <strong>{{ ms.label }}</strong>:
+            @if (ms.debtsEnded === 1) {
+              one debt ends
+            } @else {
+              {{ ms.debtsEnded }} debts end
+            }
+            — monthly net rises to {{ formatMoney(ms.monthlyNet) }}
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead>
+        <tr class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+          <th class="text-left py-2 px-3">Month</th>
+          <th class="text-right py-2 px-3">Salary</th>
+          <th class="text-right py-2 px-3">Debt</th>
+          <th class="text-right py-2 px-3">Bills</th>
+          <th class="text-right py-2 px-3">Net</th>
+          <th class="text-right py-2 px-3">Total Savings</th>
+          <th class="text-left py-2 px-3 w-1/5">Growth</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+        @for (row of forecast(); track trackByYm($index, row)) {
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+            <td class="py-2 px-3 font-medium text-slate-800 dark:text-slate-100">{{ row.label }}</td>
+            <td class="py-2 px-3 text-right text-slate-700 dark:text-slate-200">{{ formatMoney(row.salaries) }}</td>
+            <td class="py-2 px-3 text-right text-rose-600">−{{ formatMoney(row.debtPayment) }}</td>
+            <td class="py-2 px-3 text-right text-amber-700">−{{ formatMoney(row.bills) }}</td>
+            <td class="py-2 px-3 text-right font-semibold"
+                [class.text-emerald-700]="row.monthlyNet >= 0"
+                [class.text-rose-700]="row.monthlyNet < 0">
+              {{ formatMoney(row.monthlyNet) }}
+            </td>
+            <td class="py-2 px-3 text-right font-bold text-indigo-700 dark:text-indigo-400">{{ formatMoney(row.projectedTotalSavings) }}</td>
+            <td class="py-2 px-3">
+              <div class="w-full h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-brand-400 to-brand-600"
+                     [style.width]="barWidth(row.projectedTotalSavings)"></div>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="text-center text-slate-400 dark:text-slate-500 py-6">Add salaries and debts on the dashboard to see a forecast.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Confirm dialog for destructive actions -->
+<app-confirm-dialog
+  [open]="confirmOpen()"
+  [title]="confirmTitle()"
+  [message]="confirmMessage()"
+  [confirmLabel]="confirmLabel()"
+  (cancel)="onConfirmNo()"
+  (confirm)="onConfirmYes()">
+</app-confirm-dialog>

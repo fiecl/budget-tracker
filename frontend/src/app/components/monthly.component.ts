@@ -1,0 +1,265 @@
+import { Component, OnInit, signal, computed } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../services/api.service';
+import { MonthlySummary, ForecastEntry, Expense, MonthlyBill, Debt } from '../models/models';
+import { ConfirmDialogComponent } from './confirm-dialog.component';
+// Response wrapper handled inline; we store entries + starting savings separately.
+
+interface TimelineItem {
+  id: number;
+  name: string;
+  category: string;
+  remainingMonths: number;
+  monthlyPayment: number;
+  endLabel: string;
+  widthPercent: number;
+  gradient: string;
+}
+import { forkJoin } from 'rxjs';
+
+@Component({
+  selector: 'app-monthly',
+  standalone: true,
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent],
+  templateUrl: './monthly.component.html',
+})
+export class MonthlyComponent implements OnInit {
+  // Picker state
+  now = new Date();
+  selectedYear = signal(this.now.getFullYear());
+  selectedMonth = signal(this.now.getMonth() + 1); // 1-12
+  forecastMonths = signal(12);
+
+  // Data
+  monthly = signal<MonthlySummary | null>(null);
+  forecast = signal<ForecastEntry[]>([]);
+  startingSavings = signal<number>(0);
+  bills = signal<MonthlyBill[]>([]);
+  debts = signal<Debt[]>([]);
+  loading = signal(false);
+  error = signal<string | null>(null);
+
+  // Expense form (inside selected month)
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null };
+
+  readonly months = [
+    { v: 1, n: 'Jan' }, { v: 2, n: 'Feb' }, { v: 3, n: 'Mar' },
+    { v: 4, n: 'Apr' }, { v: 5, n: 'May' }, { v: 6, n: 'Jun' },
+    { v: 7, n: 'Jul' }, { v: 8, n: 'Aug' }, { v: 9, n: 'Sep' },
+    { v: 10, n: 'Oct' }, { v: 11, n: 'Nov' }, { v: 12, n: 'Dec' },
+  ];
+
+  readonly years = (() => {
+    const current = new Date().getFullYear();
+    const arr: number[] = [];
+    for (let y = current - 2; y <= current + 3; y++) arr.push(y);
+    return arr;
+  })();
+
+  readonly expenseCategories = ['Food', 'Groceries', 'Transport', 'Utilities', 'Entertainment', 'Shopping', 'Health', 'Other'];
+
+  expensesByCategoryArray = computed(() => {
+    const m = this.monthly();
+    if (!m?.expensesByCategory) return [];
+    return Object.entries(m.expensesByCategory)
+      .map(([category, amount]) => ({ category, amount }))
+      .sort((a, b) => b.amount - a.amount);
+  });
+
+  payoffMilestones = computed(() => {
+    const f = this.forecast();
+    if (!f.length) return [] as Array<ForecastEntry & { debtsEnded: number }>;
+    const milestones: Array<ForecastEntry & { debtsEnded: number }> = [];
+    for (let i = 1; i < f.length; i++) {
+      const ended = f[i - 1].activeDebts - f[i].activeDebts;
+      if (ended > 0) milestones.push({ ...f[i], debtsEnded: ended });
+    }
+    return milestones;
+  });
+
+  constructor(private api: ApiService) {}
+
+  ngOnInit() {
+    this.resetExpenseDate();
+    this.refresh();
+  }
+
+  resetExpenseDate() {
+    const y = this.selectedYear();
+    const m = String(this.selectedMonth()).padStart(2, '0');
+    this.newExpense.expenseDate = `${y}-${m}-01`;
+  }
+
+  onMonthChange() {
+    this.resetExpenseDate();
+    this.refresh();
+  }
+
+  refresh() {
+    this.loading.set(true);
+    this.error.set(null);
+    forkJoin({
+      monthly: this.api.getMonthly(this.selectedYear(), this.selectedMonth()),
+      forecast: this.api.getForecast(this.forecastMonths()),
+      bills: this.api.getMonthlyBills(),
+      debts: this.api.getDebts(),
+    }).subscribe({
+      next: (r) => {
+        this.monthly.set(r.monthly);
+        this.forecast.set(r.forecast.entries);
+        this.startingSavings.set(r.forecast.startingSavings);
+        this.bills.set(r.bills);
+        this.debts.set(r.debts);
+        this.loading.set(false);
+      },
+      error: (e) => {
+        this.error.set('Could not reach the backend. Make sure it is running on :8081.');
+        this.loading.set(false);
+        console.error(e);
+      },
+    });
+  }
+
+  billNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const b = this.bills().find(bb => bb.id === id);
+    return b?.name ?? null;
+  }
+
+  addExpense() {
+    if (!this.newExpense.name || !this.newExpense.category || this.newExpense.amount <= 0) return;
+    const payload = { ...this.newExpense };
+    if (!payload.monthlyBillId) payload.monthlyBillId = null;
+    this.api.createExpense(payload).subscribe(() => {
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null };
+      this.resetExpenseDate();
+      this.refresh();
+    });
+  }
+
+  removeExpense(e: Expense) {
+    this.askConfirm(
+      'Remove expense?',
+      `"${e.name}" will be permanently removed.`,
+      () => { if (e.id != null) this.api.deleteExpense(e.id).subscribe(() => this.refresh()); }
+    );
+  }
+
+  // --- Confirm dialog state ---
+  confirmOpen = signal(false);
+  confirmTitle = signal('');
+  confirmMessage = signal('');
+  confirmLabel = signal('Delete');
+  private pendingAction: (() => void) | null = null;
+
+  askConfirm(title: string, message: string, action: () => void, confirmLabel = 'Delete') {
+    this.confirmTitle.set(title);
+    this.confirmMessage.set(message);
+    this.confirmLabel.set(confirmLabel);
+    this.pendingAction = action;
+    this.confirmOpen.set(true);
+  }
+  onConfirmYes() {
+    const act = this.pendingAction;
+    this.confirmOpen.set(false);
+    this.pendingAction = null;
+    if (act) act();
+  }
+  onConfirmNo() {
+    this.confirmOpen.set(false);
+    this.pendingAction = null;
+  }
+
+  formatMoney(n: number | null | undefined): string {
+    const v = Number(n ?? 0);
+    return v.toLocaleString(undefined, { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 });
+  }
+
+  percent(part: number, total: number): number {
+    if (!total) return 0;
+    return Math.min(100, Math.round((part / total) * 100));
+  }
+
+  // Scale bar for forecast chart — based on projected total savings
+  maxProjected = computed(() => {
+    const f = this.forecast();
+    const max = Math.max(...f.map(e => Math.abs(e.projectedTotalSavings)), 1);
+    return max;
+  });
+
+  barWidth(n: number): string {
+    const max = this.maxProjected();
+    return `${Math.max(0, Math.min(100, (n / max) * 100))}%`;
+  }
+
+  // ────────────── Debt timeline ──────────────
+  readonly timelineGradients = [
+    'from-brand-500 to-brand-700',
+    'from-indigo-500 to-violet-600',
+    'from-rose-500 to-pink-600',
+    'from-amber-400 to-orange-500',
+    'from-emerald-500 to-teal-600',
+    'from-sky-500 to-cyan-600',
+    'from-fuchsia-500 to-purple-600',
+  ];
+
+  debtTimeline = computed<{ items: TimelineItem[], maxMonths: number }>(() => {
+    const d = this.debts().filter(x => (x.remainingMonths ?? 0) > 0);
+    if (!d.length) return { items: [], maxMonths: 0 };
+    const sorted = [...d].sort((a, b) => a.remainingMonths - b.remainingMonths);
+    const maxMonths = Math.max(...sorted.map(x => x.remainingMonths));
+    const now = new Date();
+    const items = sorted.map((x, i) => {
+      const end = new Date(now.getFullYear(), now.getMonth() + x.remainingMonths, 1);
+      const endLabel = end.toLocaleString(undefined, { month: 'short', year: 'numeric' });
+      return {
+        id: x.id!,
+        name: x.name,
+        category: x.category,
+        remainingMonths: x.remainingMonths,
+        monthlyPayment: x.amount,
+        endLabel,
+        widthPercent: maxMonths > 0 ? (x.remainingMonths / maxMonths) * 100 : 0,
+        gradient: this.timelineGradients[i % this.timelineGradients.length],
+      } as TimelineItem;
+    });
+    return { items, maxMonths };
+  });
+
+  timelineAxisLabels = computed(() => {
+    const max = this.debtTimeline().maxMonths;
+    if (max <= 0) return [];
+    const now = new Date();
+    // ~5 tick marks
+    const stops = 5;
+    const labels: { monthIndex: number, label: string, leftPercent: number }[] = [];
+    for (let i = 0; i <= stops; i++) {
+      const mIdx = Math.round((max / stops) * i);
+      const d = new Date(now.getFullYear(), now.getMonth() + mIdx, 1);
+      labels.push({
+        monthIndex: mIdx,
+        label: d.toLocaleString(undefined, { month: 'short', year: '2-digit' }),
+        leftPercent: (mIdx / max) * 100,
+      });
+    }
+    return labels;
+  });
+
+  totalMonthlyDebt = computed(() =>
+    this.debts().reduce((sum, d) => sum + ((d.remainingMonths || 0) > 0 ? (d.amount || 0) : 0), 0)
+  );
+
+  totalRemainingDebt = computed(() =>
+    this.debts().reduce((sum, d) => sum + ((d.remainingMonths || 0) * (d.amount || 0)), 0)
+  );
+
+  lastPayoffLabel = computed(() => {
+    const items = this.debtTimeline().items;
+    return items.length > 0 ? items[items.length - 1].endLabel : '';
+  });
+
+  trackById(_: number, item: { id?: number }) { return item.id ?? _; }
+  trackByYm(_: number, item: ForecastEntry) { return item.yearMonth; }
+  trackTimeline(_: number, item: TimelineItem) { return item.id; }
+}

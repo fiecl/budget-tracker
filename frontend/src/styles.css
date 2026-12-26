@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Default accent: pastel Mint (overridden at runtime by AppComponent) */
+    --brand-50:  240 253 250;
+    --brand-100: 220 250 240;
+    --brand-200: 193 236 219;
+    --brand-300: 158 220 198;
+    --brand-400: 115 200 175;
+    --brand-500: 76 184 158;
+    --brand-600: 50 155 130;
+    --brand-700: 36 125 105;
+    --brand-800: 28 95 80;
+    --brand-900: 22 70 60;
+  }
+
+  html, body {
+    font-family: 'Inter', system-ui, sans-serif;
+    @apply text-slate-800 dark:text-slate-100;
+  }
+  body {
+    @apply bg-slate-50 dark:bg-slate-900 transition-colors duration-300;
+  }
+  * { @apply selection:bg-brand-500/30; }
+}
+
+@layer components {
+  .card {
+    @apply bg-white dark:bg-slate-800 rounded-2xl shadow-card
+           border border-slate-100 dark:border-slate-700 p-6
+           transition-all duration-300 ease-out
+           animate-fade-in-up;
+  }
+  .card-hover {
+    @apply hover:-translate-y-0.5 hover:shadow-lg;
+  }
+  .input {
+    @apply w-full rounded-xl border border-slate-200 dark:border-slate-600
+           bg-slate-50 dark:bg-slate-700/50
+           text-slate-800 dark:text-slate-100
+           placeholder-slate-400 dark:placeholder-slate-500
+           px-4 py-2.5 text-sm
+           focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500
+           transition-all duration-200;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm
+           font-semibold shadow-sm
+           transition-all duration-200 ease-out
+           active:scale-[0.97];
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white
+           hover:bg-brand-700 hover:shadow-md hover:-translate-y-0.5
+           hover:shadow-brand-500/30;
+  }
+  .btn-ghost {
+    @apply btn text-slate-600 dark:text-slate-300
+           hover:bg-slate-100 dark:hover:bg-slate-700;
+  }
+  .btn-danger {
+    @apply btn text-rose-600 dark:text-rose-400
+           hover:bg-rose-50 dark:hover:bg-rose-900/30;
+  }
+  .pill {
+    @apply inline-flex items-center rounded-full
+           bg-slate-100 dark:bg-slate-700
+           text-slate-700 dark:text-slate-200
+           px-2.5 py-0.5 text-xs font-medium
+           transition-colors;
+  }
+  .section-title {
+    @apply text-lg font-semibold text-slate-900 dark:text-slate-100;
+  }
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wider
+           text-slate-500 dark:text-slate-400 mb-1.5;
+  }
+  .list-row {
+    @apply transition-all duration-200 ease-out
+           hover:-translate-y-px hover:shadow-sm;
+  }
+}
+
+@layer utilities {
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes grow-width {
+    from { width: 0; }
+  }
+  @keyframes slide-in-right {
+    from { opacity: 0; transform: translateX(-20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    50%      { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  }
+  @keyframes bar-grow {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+
+  .animate-fade-in-up { animation: fade-in-up 0.4s ease-out both; }
+  .animate-fade-in    { animation: fade-in 0.4s ease-out both; }
+  .animate-slide-in-right { animation: slide-in-right 0.4s ease-out both; }
+  .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+  .animate-bar-grow   {
+    animation: bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: left center;
+  }
+  .animate-grow-width {
+    animation: grow-width 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .anim-delay-0 { animation-delay: 0ms;  }
+  .anim-delay-1 { animation-delay: 60ms; }
+  .anim-delay-2 { animation-delay: 120ms;}
+  .anim-delay-3 { animation-delay: 180ms;}
+  .anim-delay-4 { animation-delay: 240ms;}
+  .anim-delay-5 { animation-delay: 300ms;}
+  .anim-delay-6 { animation-delay: 360ms;}
+  .anim-delay-7 { animation-delay: 420ms;}
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}

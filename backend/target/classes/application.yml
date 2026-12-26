@@ -1,0 +1,30 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/budgetdb}
+    username: ${SPRING_DATASOURCE_USERNAME:budget}
+    password: ${SPRING_DATASOURCE_PASSWORD:budget}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    show-sql: false
+
+# JWT auth config
+app:
+  jwt:
+    # 256-bit HS256 secret. Override with APP_JWT_SECRET env var in production.
+    secret: ${APP_JWT_SECRET:change-me-please-this-is-a-local-dev-secret-at-least-32-chars-long-ok}
+    # Token lifetime in seconds (default: 30 days)
+    ttl-seconds: ${APP_JWT_TTL:2592000}
+
+logging:
+  level:
+    org.springframework: INFO
+    com.budget: DEBUG

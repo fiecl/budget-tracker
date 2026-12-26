@@ -1,0 +1,658 @@
+@if (error(); as err) {
+  <div class="mb-6 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 p-4 text-sm">{{ err }}</div>
+}
+
+<!-- KPI row -->
+@if (summary(); as s) {
+<section class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+  <div class="card anim-delay-0 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Net Salary</div>
+    <div class="mt-2 text-xl font-bold text-slate-900 dark:text-slate-100">{{ formatMoney(s.totalSalaries) }}</div>
+    <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ salaries().length }} source(s)</div>
+  </div>
+  <div class="card anim-delay-1 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Debt (mo)</div>
+    <div class="mt-2 text-xl font-bold text-rose-600">−{{ formatMoney(s.totalMonthlyDebt) }}</div>
+    <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ debts().length }} debt(s)</div>
+  </div>
+  <div class="card anim-delay-2 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bills (mo)</div>
+    <div class="mt-2 text-xl font-bold text-amber-600">−{{ formatMoney(s.totalMonthlyBills) }}</div>
+    <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ bills().length }} bill(s)</div>
+  </div>
+  <div class="card anim-delay-3 card-hover">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Savings</div>
+    <div class="mt-2 text-xl font-bold text-indigo-600">{{ formatMoney(s.totalSavings) }}</div>
+    <div class="mt-1 text-xs text-slate-500">{{ savingsByBankArray().length }} bank(s)</div>
+  </div>
+  <div class="card anim-delay-4 card-hover col-span-2 lg:col-span-1 bg-gradient-to-br from-brand-600 to-brand-700 text-white border-transparent shadow-brand-500/30 hover:shadow-brand-500/50">
+    <div class="text-xs font-semibold uppercase tracking-wider text-brand-100">Monthly Net</div>
+    <div class="mt-2 text-xl font-bold">{{ formatMoney(s.monthlyNetSavings) }}</div>
+    <div class="mt-1 text-xs text-brand-100">Salary − debt − bills − expenses this month</div>
+  </div>
+</section>
+}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- SALARIES -->
+  <section class="card">
+    <div class="flex items-center justify-between mb-5">
+      <div><h2 class="section-title">Salary Sources</h2><p class="text-xs text-slate-500">Monthly income by source &amp; bank</p></div>
+      <span class="pill bg-brand-100 text-brand-800">{{ salaries().length }}</span>
+    </div>
+    <div class="grid grid-cols-12 gap-2 mb-4">
+      <div class="col-span-5"><label class="label">Source</label><input class="input" [(ngModel)]="newSalary.source" placeholder="e.g. Day Job" /></div>
+      <div class="col-span-4"><label class="label">Bank</label><input class="input" [(ngModel)]="newSalary.bankName" placeholder="e.g. BPI" /></div>
+      <div class="col-span-3"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="newSalary.amount" min="0" /></div>
+      <div class="col-span-12"><button class="btn-primary w-full" (click)="addSalary()">+ Add salary</button></div>
+    </div>
+    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+      @for (s of activeSalaries(); track trackById($index, s)) {
+        @if (versioningSalaryId() === s.id) {
+          <div class="rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-700 p-3">
+            <div class="text-xs font-semibold text-brand-800 dark:text-brand-300 mb-2">Record a change to <strong>{{ s.source }}</strong> — pick any date (past, today, or a future month). Prior months stay as they were; the forecast picks up the new amount from the effective date.</div>
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-6"><label class="label">New amount</label><input type="number" class="input" [(ngModel)]="versionDraft.amount" min="0" /></div>
+              <div class="col-span-6"><label class="label">Effective from</label><input type="date" class="input" [(ngModel)]="versionDraft.effectiveFrom" /></div>
+            </div>
+            <div class="flex justify-end gap-2 mt-3">
+              <button class="btn-ghost px-3 py-1.5 text-xs" (click)="cancelVersionSalary()">Cancel</button>
+              <button class="btn-primary px-3 py-1.5 text-xs" (click)="saveVersionSalary()">Save new version</button>
+            </div>
+          </div>
+        } @else {
+          <div class="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ s.source }}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap">
+                <span>{{ s.bankName || 'No bank' }}</span>
+                @if (s.effectiveFrom) {
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-600/60 text-[10px] font-medium">
+                    since {{ effectiveLabel(s.effectiveFrom) }}
+                  </span>
+                }
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="font-semibold text-brand-700 dark:text-brand-400">{{ formatMoney(s.amount) }}</div>
+              <button class="btn-ghost px-2.5 py-1.5 text-xs" (click)="startVersionSalary(s)" title="Record a raise, pay cut, or future change (preserves history; reflected in forecast)">Change</button>
+              <button class="btn-danger px-2.5 py-1.5 text-xs" (click)="removeSalary(s)" title="Permanently removes this salary from every month">Remove</button>
+            </div>
+          </div>
+        }
+      } @empty { <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No salary sources yet.</div> }
+    </div>
+  </section>
+
+  <!-- DEBTS -->
+  <section class="card">
+    <div class="flex items-center justify-between mb-5">
+      <div><h2 class="section-title">Debts</h2><p class="text-xs text-slate-500 dark:text-slate-400">Monthly payment, months remaining, category</p></div>
+      <div class="flex items-center gap-2">
+        <select class="input !py-1 !px-2 text-xs w-auto" [ngModel]="debtSort()" (ngModelChange)="debtSort.set($event)">
+          <option value="created">Date added</option>
+          <option value="name">Name</option>
+          <option value="amount">Amount</option>
+          <option value="remainingMonths">Months left</option>
+        </select>
+        <button class="btn-ghost !p-1.5" (click)="debtSortDir.set(debtSortDir() === 'asc' ? 'desc' : 'asc')"
+                [title]="debtSortDir() === 'asc' ? 'Ascending' : 'Descending'">
+          @if (debtSortDir() === 'asc') {
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          } @else {
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+          }
+        </button>
+        <span class="pill bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">{{ debts().length }}</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-12 gap-2 mb-4">
+      <div class="col-span-6"><label class="label">Name</label><input class="input" [(ngModel)]="newDebt.name" placeholder="e.g. Honda Civic" /></div>
+      <div class="col-span-6"><label class="label">Category</label>
+        <select class="input" [(ngModel)]="newDebt.category">
+          <option value="" disabled>Choose…</option>
+          @for (c of debtCategories; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </div>
+      <div class="col-span-6"><label class="label">Monthly payment</label><input type="number" class="input" [(ngModel)]="newDebt.amount" min="0" placeholder="what you pay per month" /></div>
+      <div class="col-span-6"><label class="label">Remaining months</label><input type="number" class="input" [(ngModel)]="newDebt.remainingMonths" min="1" /></div>
+      <div class="col-span-12"><button class="btn-primary w-full" (click)="addDebt()">+ Add debt</button></div>
+    </div>
+    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+      @for (d of sortedDebts(); track trackById($index, d)) {
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+          <div class="flex items-center justify-between">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ d.name }}</div>
+              <div class="flex items-center gap-2 mt-1 flex-wrap">
+                <span class="pill">{{ d.category }}</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">{{ d.remainingMonths }} mo left</span>
+                @if (d.endDate) {
+                  <span class="text-[10px] text-slate-400 dark:text-slate-500">ends {{ debtEndLabel(d.endDate) }}</span>
+                }
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-semibold text-rose-600">{{ formatMoney(monthlyFor(d)) }}<span class="text-xs font-normal text-slate-500">/mo</span></div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Total left: {{ formatMoney(totalFor(d)) }}</div>
+            </div>
+          </div>
+          <div class="mt-2 flex justify-end">
+            <button class="btn-danger px-2.5 py-1 text-xs" (click)="removeDebt(d)">Remove</button>
+          </div>
+        </div>
+      } @empty { <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No debts tracked.</div> }
+    </div>
+  </section>
+
+  <!-- MONTHLY BILLS -->
+  <section class="card lg:col-span-2">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <h2 class="section-title">Monthly Bills</h2>
+        <p class="text-xs text-slate-500">Recurring fixed bills — rent, electricity, internet, water. Click any row to edit (bills fluctuate).</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-sm text-slate-500 dark:text-slate-400">Total: <strong class="text-amber-700 dark:text-amber-400">{{ formatMoney(totalBills()) }}</strong>/mo</span>
+        <select class="input !py-1 !px-2 text-xs w-auto" [ngModel]="billSort()" (ngModelChange)="billSort.set($event)">
+          <option value="created">Date added</option>
+          <option value="name">Name</option>
+          <option value="amount">Amount</option>
+        </select>
+        <button class="btn-ghost !p-1.5" (click)="billSortDir.set(billSortDir() === 'asc' ? 'desc' : 'asc')"
+                [title]="billSortDir() === 'asc' ? 'Ascending' : 'Descending'">
+          @if (billSortDir() === 'asc') {
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          } @else {
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+          }
+        </button>
+        <span class="pill bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ bills().length }}</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-12 gap-2 mb-4">
+      <div class="col-span-5"><label class="label">Bill name</label><input class="input" [(ngModel)]="newBill.name" placeholder="e.g. Meralco" /></div>
+      <div class="col-span-4"><label class="label">Category</label>
+        <select class="input" [(ngModel)]="newBill.category">
+          <option value="" disabled>Choose…</option>
+          @for (c of billCategories; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </div>
+      <div class="col-span-3"><label class="label">Monthly</label><input type="number" class="input" [(ngModel)]="newBill.amount" min="0" /></div>
+      <div class="col-span-12"><button class="btn-primary w-full" (click)="addBill()">+ Add monthly bill</button></div>
+    </div>
+
+    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+      @for (b of sortedBills(); track trackById($index, b)) {
+        @if (versioningBillId() === b.id) {
+          <!-- VERSION FORM -->
+          <div class="rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-700 p-3">
+            <div class="text-xs font-semibold text-brand-800 dark:text-brand-300 mb-2">Record a change to <strong>{{ b.name }}</strong> — pick any date (past, today, or future). Prior months stay as they were; the forecast picks up the new amount from the effective date.</div>
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-6"><label class="label">New amount</label><input type="number" class="input" [(ngModel)]="versionDraft.amount" min="0" /></div>
+              <div class="col-span-6"><label class="label">Effective from</label><input type="date" class="input" [(ngModel)]="versionDraft.effectiveFrom" /></div>
+            </div>
+            <div class="flex justify-end gap-2 mt-3">
+              <button class="btn-ghost px-3 py-1.5 text-xs" (click)="cancelVersionBill()">Cancel</button>
+              <button class="btn-primary px-3 py-1.5 text-xs" (click)="saveVersionBill()">Save new version</button>
+            </div>
+          </div>
+        } @else if (editingBillId() === b.id) {
+          <!-- EDIT MODE (in-place fix for typos) -->
+          <div class="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 p-3">
+            <div class="text-xs font-semibold text-amber-800 dark:text-amber-300 mb-2">Fix in place — <em>affects all months</em>. Use <strong>Change</strong> instead for a new monthly amount.</div>
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-5"><label class="label">Name</label><input class="input" [(ngModel)]="editBillDraft.name" /></div>
+              <div class="col-span-4"><label class="label">Category</label>
+                <select class="input" [(ngModel)]="editBillDraft.category">
+                  @for (c of billCategories; track c) { <option [value]="c">{{ c }}</option> }
+                </select>
+              </div>
+              <div class="col-span-3"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="editBillDraft.amount" min="0" /></div>
+            </div>
+            <div class="flex justify-end gap-2 mt-3">
+              <button class="btn-ghost px-3 py-1.5 text-xs" (click)="cancelEditBill()">Cancel</button>
+              <button class="btn-primary px-3 py-1.5 text-xs" (click)="saveEditBill()">Save fix</button>
+            </div>
+          </div>
+        } @else {
+          <!-- VIEW MODE -->
+          <div class="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3 group">
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ b.name }}</div>
+              <div class="flex items-center gap-2 mt-1 flex-wrap">
+                <span class="pill">{{ b.category }}</span>
+                @if (b.effectiveFrom) {
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-600/60 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                    since {{ effectiveLabel(b.effectiveFrom) }}
+                  </span>
+                }
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap justify-end">
+              <div class="font-semibold text-amber-700 dark:text-amber-400">{{ formatMoney(b.amount) }}<span class="text-xs font-normal text-slate-500 dark:text-slate-400">/mo</span></div>
+              <button class="btn-ghost px-2.5 py-1.5 text-xs" (click)="startVersionBill(b)" title="Change amount from a given month onward — past, today, or future (keeps history, updates forecast)">Change</button>
+              <button class="btn-ghost px-2.5 py-1.5 text-xs" (click)="startEditBill(b)" title="Fix typo or minor correction (affects all months)">Edit</button>
+              <button class="btn-danger px-2.5 py-1.5 text-xs" (click)="removeBill(b)" title="Permanently removes this bill from every month">Remove</button>
+            </div>
+          </div>
+        }
+      } @empty { <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No monthly bills yet.</div> }
+    </div>
+  </section>
+
+  <!-- SAVINGS -->
+  <section class="card lg:col-span-2">
+    <div class="flex items-center justify-between mb-5 flex-wrap gap-2">
+      <div><h2 class="section-title">Savings</h2><p class="text-xs text-slate-500 dark:text-slate-400">Each account tracks its own deposit/withdrawal transactions</p></div>
+      <div class="flex items-center gap-2">
+        <button class="btn-ghost px-3 py-1.5 text-xs" (click)="openTransfer()" [disabled]="savings().length < 2" title="Move money between two accounts">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+          Transfer
+        </button>
+        <span class="pill bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">{{ savings().length }}</span>
+      </div>
+    </div>
+
+    <!-- Transfer form -->
+    @if (transferOpen()) {
+      <div class="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-700 p-4 mb-4">
+        <div class="text-sm font-semibold text-indigo-900 dark:text-indigo-200 mb-3 flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+          Transfer money between accounts
+        </div>
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-6"><label class="label">From</label>
+            <select class="input" [(ngModel)]="transferDraft.fromSavingId">
+              <option [ngValue]="null" disabled>Choose…</option>
+              @for (s of savings(); track trackById($index, s)) {
+                <option [ngValue]="s.id">{{ s.bankName }} · {{ s.category }} ({{ formatMoney(s.amount) }})</option>
+              }
+            </select>
+          </div>
+          <div class="col-span-6"><label class="label">To</label>
+            <select class="input" [(ngModel)]="transferDraft.toSavingId">
+              <option [ngValue]="null" disabled>Choose…</option>
+              @for (s of savings(); track trackById($index, s)) {
+                <option [ngValue]="s.id" [disabled]="s.id === transferDraft.fromSavingId">{{ s.bankName }} · {{ s.category }} ({{ formatMoney(s.amount) }})</option>
+              }
+            </select>
+          </div>
+          <div class="col-span-4"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="transferDraft.amount" min="0" /></div>
+          <div class="col-span-4"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="transferDraft.transactionDate" /></div>
+          <div class="col-span-4"><label class="label">Note (optional)</label><input class="input" [(ngModel)]="transferDraft.note" placeholder="e.g. Rebalancing" /></div>
+        </div>
+        <div class="flex justify-end gap-2 mt-3">
+          <button class="btn-ghost px-3 py-1.5 text-xs" (click)="closeTransfer()">Cancel</button>
+          <button class="btn-primary px-3 py-1.5 text-xs" (click)="saveTransfer()">Transfer</button>
+        </div>
+      </div>
+    }
+
+    <!-- Add new savings account -->
+    <div class="grid grid-cols-12 gap-2 mb-4">
+      <div class="col-span-4"><label class="label">Bank</label><input class="input" [(ngModel)]="newSaving.bankName" placeholder="e.g. BDO" /></div>
+      <div class="col-span-4"><label class="label">Category</label>
+        <select class="input" [(ngModel)]="newSaving.category">
+          <option value="" disabled>Choose…</option>
+          @for (c of savingCategories; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </div>
+      <div class="col-span-4"><label class="label">Starting balance</label><input type="number" class="input" [(ngModel)]="newSaving.amount" min="0" /></div>
+      <div class="col-span-12"><button class="btn-primary w-full" (click)="addSaving()">+ Add savings account</button></div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="space-y-2 max-h-[32rem] overflow-y-auto pr-1">
+        @for (s of savings(); track trackById($index, s)) {
+          @if (editingSavingId() === s.id) {
+            <!-- EDIT MODE (bank/category only — balance comes from transactions) -->
+            <div class="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-700 p-3">
+              <div class="text-xs font-semibold text-indigo-800 dark:text-indigo-300 mb-2">Edit account details (balance is managed via transactions)</div>
+              <div class="grid grid-cols-12 gap-2">
+                <div class="col-span-6"><label class="label">Bank</label><input class="input" [(ngModel)]="editSavingDraft.bankName" /></div>
+                <div class="col-span-6"><label class="label">Category</label>
+                  <select class="input" [(ngModel)]="editSavingDraft.category">
+                    @for (c of savingCategories; track c) { <option [value]="c">{{ c }}</option> }
+                  </select>
+                </div>
+              </div>
+              <div class="flex justify-end gap-2 mt-3">
+                <button class="btn-ghost px-3 py-1.5 text-xs" (click)="cancelEditSaving()">Cancel</button>
+                <button class="btn-primary px-3 py-1.5 text-xs" (click)="saveEditSaving()">Save</button>
+              </div>
+            </div>
+          } @else {
+            <!-- VIEW MODE -->
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ s.bankName }}</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400"><span class="pill">{{ s.category }}</span></div>
+                </div>
+                <div class="font-bold text-indigo-700 dark:text-indigo-400 text-lg">{{ formatMoney(s.amount) }}</div>
+              </div>
+              <div class="flex items-center gap-1 mt-2 flex-wrap">
+                <button class="btn-ghost !px-2 !py-1 text-xs text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20" (click)="openDeposit(s)">+ Deposit</button>
+                <button class="btn-ghost !px-2 !py-1 text-xs text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20" (click)="openWithdraw(s)">− Withdraw</button>
+                <button class="btn-ghost !px-2 !py-1 text-xs" (click)="openHistory(s)">
+                  @if (txnOpenId() === s.id && txnMode() === 'history') { Hide history } @else { History }
+                </button>
+                <button class="btn-ghost !px-2 !py-1 text-xs" (click)="startEditSaving(s)">Edit</button>
+                <button class="btn-danger !px-2 !py-1 text-xs" (click)="removeSaving(s)" title="Delete account and all its transactions">Remove</button>
+              </div>
+
+              <!-- Deposit / Withdraw inline form -->
+              @if (txnOpenId() === s.id && (txnMode() === 'deposit' || txnMode() === 'withdraw')) {
+                <div class="mt-3 rounded-lg p-3 border"
+                     [class]="txnMode() === 'deposit'
+                       ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-700'
+                       : 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-700'">
+                  <div class="text-xs font-semibold mb-2"
+                       [class.text-emerald-800]="txnMode() === 'deposit'"
+                       [class.dark:text-emerald-300]="txnMode() === 'deposit'"
+                       [class.text-rose-800]="txnMode() === 'withdraw'"
+                       [class.dark:text-rose-300]="txnMode() === 'withdraw'">
+                    {{ txnMode() === 'deposit' ? '+ Record deposit' : '− Record withdrawal' }}
+                  </div>
+                  <div class="grid grid-cols-12 gap-2">
+                    <div class="col-span-4"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="txnDraft.amount" min="0" /></div>
+                    <div class="col-span-4"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="txnDraft.date" /></div>
+                    <div class="col-span-4"><label class="label">Note</label><input class="input" [(ngModel)]="txnDraft.note" placeholder="optional" /></div>
+                  </div>
+                  <div class="flex justify-end gap-2 mt-2">
+                    <button class="btn-ghost px-3 py-1 text-xs" (click)="closeTxnPanel()">Cancel</button>
+                    <button class="btn-primary px-3 py-1 text-xs" (click)="saveTxn()">Save</button>
+                  </div>
+                </div>
+              }
+
+              <!-- History panel -->
+              @if (txnOpenId() === s.id && txnMode() === 'history') {
+                <div class="mt-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 p-3 max-h-64 overflow-y-auto">
+                  <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">Transaction history</div>
+                  @if (txnHistory()[s.id!].length === 0) {
+                    <div class="text-xs text-slate-400 dark:text-slate-500 text-center py-4">No transactions yet.</div>
+                  } @else {
+                    <div class="space-y-1">
+                      @for (t of txnHistory()[s.id!]; track t.id) {
+                        <div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 dark:border-slate-700 last:border-0">
+                          <div class="flex items-center gap-2 min-w-0 flex-1">
+                            @if (t.transferGroupId) {
+                              <span class="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0" title="Part of a transfer">↔</span>
+                            } @else if (t.type === 'DEPOSIT') {
+                              <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">+</span>
+                            } @else {
+                              <span class="w-5 h-5 rounded-full bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">−</span>
+                            }
+                            <div class="min-w-0">
+                              <div class="text-slate-700 dark:text-slate-200 truncate">{{ t.note || (t.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal') }}</div>
+                              <div class="text-[10px] text-slate-500 dark:text-slate-400">{{ t.transactionDate }}</div>
+                            </div>
+                          </div>
+                          <div class="font-semibold shrink-0" [class.text-emerald-700]="t.type === 'DEPOSIT'" [class.dark:text-emerald-400]="t.type === 'DEPOSIT'" [class.text-rose-700]="t.type === 'WITHDRAWAL'" [class.dark:text-rose-400]="t.type === 'WITHDRAWAL'">
+                            {{ t.type === 'DEPOSIT' ? '+' : '−' }}{{ formatMoney(t.amount) }}
+                          </div>
+                          <button class="btn-danger !px-1.5 !py-0.5 text-[10px]" (click)="deleteTxn(t)" [title]="t.transferGroupId ? 'Deletes both sides of the transfer' : 'Delete transaction'">x</button>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        } @empty { <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No savings accounts yet.</div> }
+      </div>
+      <div class="rounded-2xl bg-gradient-to-br from-slate-900 to-slate-700 text-white p-5">
+        <div class="text-sm font-semibold mb-3 text-slate-200">Totals by Bank</div>
+        <div class="space-y-2">
+          @for (row of savingsByBankArray(); track row.bank) {
+            <div class="flex justify-between items-center border-b border-white/10 pb-2 last:border-0">
+              <span class="text-slate-100">{{ row.bank }}</span>
+              <span class="font-semibold">{{ formatMoney(row.amount) }}</span>
+            </div>
+          } @empty { <div class="text-sm text-slate-400">—</div> }
+        </div>
+        @if (summary(); as s) {
+          <div class="mt-4 pt-3 border-t border-white/20 flex justify-between items-center">
+            <span class="text-sm text-slate-200">Grand total</span>
+            <span class="text-lg font-bold">{{ formatMoney(s.totalSavings) }}</span>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ADHOC EXPENSES -->
+  <section class="card lg:col-span-2">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <h2 class="section-title">Adhoc Bills &amp; Expenses</h2>
+        <p class="text-xs text-slate-500">One-off expenses — food, groceries, shopping. Use Monthly Bills above for recurring ones.</p>
+      </div>
+      <span class="pill bg-amber-100 text-amber-800">{{ expenses().length }}</span>
+    </div>
+    <div class="grid grid-cols-12 gap-2 mb-4">
+      <div class="col-span-4"><label class="label">What</label><input class="input" [(ngModel)]="newExpense.name" placeholder="e.g. Jollibee" /></div>
+      <div class="col-span-3"><label class="label">Category</label>
+        <select class="input" [(ngModel)]="newExpense.category">
+          <option value="" disabled>Choose…</option>
+          @for (c of expenseCategories; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </div>
+      <div class="col-span-2"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="newExpense.amount" min="0" /></div>
+      <div class="col-span-3"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="newExpense.expenseDate" /></div>
+      <div class="col-span-12">
+        <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional — stops double-counting against that bill's budget)</span></label>
+        <select class="input" [(ngModel)]="newExpense.monthlyBillId">
+          <option [ngValue]="null">— Not linked (adhoc) —</option>
+          @for (b of bills(); track trackById($index, b)) {
+            <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
+          }
+        </select>
+      </div>
+      <div class="col-span-12"><button class="btn-primary w-full" (click)="addExpense()">+ Add expense</button></div>
+    </div>
+    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+      @for (e of expenses(); track trackById($index, e)) {
+        <div class="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ e.name }}</div>
+            <div class="flex items-center gap-2 mt-1 flex-wrap">
+              <span class="pill">{{ e.category }}</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400">{{ e.expenseDate }}</span>
+              @if (billNameFor(e.monthlyBillId); as linkedBill) {
+                <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                  </svg>
+                  {{ linkedBill }}
+                </span>
+              }
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="font-semibold text-amber-600">{{ formatMoney(e.amount) }}</div>
+            <button class="btn-danger px-2.5 py-1.5 text-xs" (click)="removeExpense(e)">Remove</button>
+          </div>
+        </div>
+      } @empty { <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No expenses logged yet.</div> }
+    </div>
+  </section>
+</div>
+
+
+<!-- Tabular (collapsible) view -->
+<section class="card mt-6">
+  <button class="w-full flex items-center justify-between gap-4 group"
+          (click)="showTable.set(!showTable())">
+    <div class="text-left">
+      <h2 class="section-title flex items-center gap-2">
+        <svg class="w-5 h-5 text-brand-600 dark:text-brand-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3h18v18H3z"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
+        </svg>
+        Tabular View
+      </h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">See every record in a dense table — easier for scanning and reviewing</p>
+    </div>
+    <svg class="w-6 h-6 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-300"
+         [class.rotate-180]="showTable()"
+         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 9l6 6 6-6"/>
+    </svg>
+  </button>
+
+  @if (showTable()) {
+    <div class="mt-6 space-y-8 animate-fade-in-up">
+      <!-- Salaries table -->
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-400 mb-2">Salary Sources</h3>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="text-left py-2 px-3">Source</th>
+                <th class="text-left py-2 px-3">Bank</th>
+                <th class="text-left py-2 px-3">Effective from</th>
+                <th class="text-right py-2 px-3">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              @for (s of activeSalaries(); track trackById($index, s)) {
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <td class="py-2 px-3 font-medium text-slate-800 dark:text-slate-100">{{ s.source }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ s.bankName || '—' }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ s.effectiveFrom ? effectiveLabel(s.effectiveFrom) : '—' }}</td>
+                  <td class="py-2 px-3 text-right font-semibold text-brand-700 dark:text-brand-400">{{ formatMoney(s.amount) }}</td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="text-center py-4 text-slate-400">No salary sources.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Debts table -->
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400 mb-2">Debts</h3>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="text-left py-2 px-3">Name</th>
+                <th class="text-left py-2 px-3">Category</th>
+                <th class="text-right py-2 px-3">Monthly</th>
+                <th class="text-right py-2 px-3">Months left</th>
+                <th class="text-left py-2 px-3">Ends</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              @for (d of sortedDebts(); track trackById($index, d)) {
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <td class="py-2 px-3 font-medium text-slate-800 dark:text-slate-100">{{ d.name }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ d.category }}</td>
+                  <td class="py-2 px-3 text-right font-semibold text-rose-700 dark:text-rose-400">{{ formatMoney(d.amount) }}</td>
+                  <td class="py-2 px-3 text-right text-slate-600 dark:text-slate-300">{{ d.remainingMonths }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ d.endDate ? debtEndLabel(d.endDate) : '—' }}</td>
+                </tr>
+              } @empty { <tr><td colspan="5" class="text-center py-4 text-slate-400">No debts.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Bills table -->
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">Monthly Bills</h3>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="text-left py-2 px-3">Name</th>
+                <th class="text-left py-2 px-3">Category</th>
+                <th class="text-left py-2 px-3">Effective from</th>
+                <th class="text-right py-2 px-3">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              @for (b of sortedBills(); track trackById($index, b)) {
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <td class="py-2 px-3 font-medium text-slate-800 dark:text-slate-100">{{ b.name }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ b.category }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ b.effectiveFrom ? effectiveLabel(b.effectiveFrom) : '—' }}</td>
+                  <td class="py-2 px-3 text-right font-semibold text-amber-700 dark:text-amber-400">{{ formatMoney(b.amount) }}</td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="text-center py-4 text-slate-400">No monthly bills.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Savings table -->
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400 mb-2">Savings</h3>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="text-left py-2 px-3">Bank</th>
+                <th class="text-left py-2 px-3">Category</th>
+                <th class="text-right py-2 px-3">Balance</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              @for (s of savings(); track trackById($index, s)) {
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <td class="py-2 px-3 font-medium text-slate-800 dark:text-slate-100">{{ s.bankName }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ s.category }}</td>
+                  <td class="py-2 px-3 text-right font-semibold text-indigo-700 dark:text-indigo-400">{{ formatMoney(s.amount) }}</td>
+                </tr>
+              } @empty { <tr><td colspan="3" class="text-center py-4 text-slate-400">No savings accounts.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Expenses table -->
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-2">Adhoc Expenses</h3>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="text-left py-2 px-3">Date</th>
+                <th class="text-left py-2 px-3">Name</th>
+                <th class="text-left py-2 px-3">Category</th>
+                <th class="text-left py-2 px-3">Linked bill</th>
+                <th class="text-right py-2 px-3">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              @for (e of expenses(); track trackById($index, e)) {
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ e.expenseDate }}</td>
+                  <td class="py-2 px-3 font-medium text-slate-800 dark:text-slate-100">{{ e.name }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ e.category }}</td>
+                  <td class="py-2 px-3 text-slate-600 dark:text-slate-300">{{ billNameFor(e.monthlyBillId) || '—' }}</td>
+                  <td class="py-2 px-3 text-right font-semibold text-amber-700 dark:text-amber-400">{{ formatMoney(e.amount) }}</td>
+                </tr>
+              } @empty { <tr><td colspan="5" class="text-center py-4 text-slate-400">No expenses yet.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+</section>
+
+<!-- Confirm dialog for all destructive actions -->
+<app-confirm-dialog
+  [open]="confirmOpen()"
+  [title]="confirmTitle()"
+  [message]="confirmMessage()"
+  [confirmLabel]="confirmLabel()"
+  (cancel)="onConfirmNo()"
+  (confirm)="onConfirmYes()">
+</app-confirm-dialog>

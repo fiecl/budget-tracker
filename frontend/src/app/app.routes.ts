@@ -1,0 +1,17 @@
+import { Routes } from '@angular/router';
+import { DashboardComponent } from './components/dashboard.component';
+import { MonthlyComponent } from './components/monthly.component';
+import { InsightsComponent } from './components/insights.component';
+import { WeeklyComponent } from './components/weekly.component';
+import { LoginComponent } from './components/login.component';
+import { authGuard, guestGuard } from './services/auth.guard';
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
+  { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
+  { path: 'weekly', component: WeeklyComponent, canActivate: [authGuard] },
+  { path: 'monthly', component: MonthlyComponent, canActivate: [authGuard] },
+  { path: 'insights', component: InsightsComponent, canActivate: [authGuard] },
+  { path: '**', redirectTo: 'dashboard' },
+];
