@@ -109,6 +109,51 @@
     from { transform: scaleX(0); }
     to   { transform: scaleX(1); }
   }
+  /* Spring pop — for category pills, success toasts, newly-added items */
+  @keyframes pop-in {
+    0%   { opacity: 0; transform: scale(0.6); }
+    60%  { opacity: 1; transform: scale(1.08); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  /* Slide-down fade — for success/info banners dropping in from the top */
+  @keyframes slide-down-fade {
+    from { opacity: 0; transform: translateY(-12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  /* Scale-in — for modals, confirm dialogs */
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  /* Soft horizontal shake — for errors, invalid inputs */
+  @keyframes shake-x {
+    0%, 100% { transform: translateX(0); }
+    15%, 55% { transform: translateX(-6px); }
+    30%, 70% { transform: translateX(6px); }
+    85%      { transform: translateX(-3px); }
+  }
+  /* Attention wiggle — subtle, for highlighting a new element */
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0deg); }
+    25%      { transform: rotate(-3deg); }
+    75%      { transform: rotate(3deg); }
+  }
+  /* Count-up shimmer — subtle number transition cue */
+  @keyframes number-tick {
+    0%   { transform: translateY(0); opacity: 1; }
+    40%  { transform: translateY(-2px); opacity: 0.7; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  /* Ring pulse — for successful-action feedback (e.g. after saving) */
+  @keyframes ring-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(var(--brand-500), 0.5); }
+    100% { box-shadow: 0 0 0 12px rgba(var(--brand-500), 0); }
+  }
+  /* Bob — gentle up-down for the "scroll hint" etc. */
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-3px); }
+  }
 
   .animate-fade-in-up { animation: fade-in-up 0.4s ease-out both; }
   .animate-fade-in    { animation: fade-in 0.4s ease-out both; }
@@ -121,15 +166,45 @@
   .animate-grow-width {
     animation: grow-width 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .animate-pop-in {
+    animation: pop-in 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .animate-slide-down-fade {
+    animation: slide-down-fade 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-scale-in {
+    animation: scale-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-shake-x {
+    animation: shake-x 0.45s ease-in-out both;
+  }
+  .animate-wiggle {
+    animation: wiggle 0.5s ease-in-out both;
+  }
+  .animate-number-tick {
+    animation: number-tick 0.35s ease-out both;
+  }
+  .animate-ring-pulse {
+    animation: ring-pulse 0.9s ease-out both;
+  }
+  .animate-bob {
+    animation: bob 2.2s ease-in-out infinite;
+  }
 
-  .anim-delay-0 { animation-delay: 0ms;  }
-  .anim-delay-1 { animation-delay: 60ms; }
-  .anim-delay-2 { animation-delay: 120ms;}
-  .anim-delay-3 { animation-delay: 180ms;}
-  .anim-delay-4 { animation-delay: 240ms;}
-  .anim-delay-5 { animation-delay: 300ms;}
-  .anim-delay-6 { animation-delay: 360ms;}
-  .anim-delay-7 { animation-delay: 420ms;}
+  .anim-delay-0  { animation-delay: 0ms;   }
+  .anim-delay-1  { animation-delay: 60ms;  }
+  .anim-delay-2  { animation-delay: 120ms; }
+  .anim-delay-3  { animation-delay: 180ms; }
+  .anim-delay-4  { animation-delay: 240ms; }
+  .anim-delay-5  { animation-delay: 300ms; }
+  .anim-delay-6  { animation-delay: 360ms; }
+  .anim-delay-7  { animation-delay: 420ms; }
+  .anim-delay-8  { animation-delay: 480ms; }
+  .anim-delay-9  { animation-delay: 540ms; }
+  .anim-delay-10 { animation-delay: 600ms; }
+
+  /* Hover lift — can be combined with transitions on any card/row */
+  .hover-lift { @apply transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md; }
 
   @media (prefers-reduced-motion: reduce) {
     *,

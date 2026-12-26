@@ -2,6 +2,7 @@ package com.budget.app.config;
 
 import com.budget.app.entity.User;
 import com.budget.app.repository.UserRepository;
+import com.budget.app.service.CategorySeeder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
@@ -13,9 +14,8 @@ import org.springframework.stereotype.Component;
  * in the Postgres volume stays accessible after the auth layer is added.
  *
  * - Runs at startup. Idempotent: if the user already exists, does nothing.
- * - No existing tables are touched here. All budget data (salaries, debts,
- *   bills, savings, expenses, transactions, weekly budget) stays in place.
- * - Password is BCrypt-hashed; the plain-text value is never stored.
+ * - Seeds default categories for sakitenma on first run too.
+ * - No existing budget tables are touched here.
  */
 @Component
 @Order(1)
@@ -27,24 +27,29 @@ public class UserBootstrap implements CommandLineRunner {
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final CategorySeeder categorySeeder;
 
-    public UserBootstrap(UserRepository users, PasswordEncoder encoder) {
+    public UserBootstrap(UserRepository users, PasswordEncoder encoder, CategorySeeder categorySeeder) {
         this.users = users;
         this.encoder = encoder;
+        this.categorySeeder = categorySeeder;
     }
 
     @Override
     public void run(String... args) {
-        if (users.existsByUsername(SEED_USERNAME)) {
-            log.info("[UserBootstrap] Seed user '{}' already exists — skipping.", SEED_USERNAME);
+        User existing = users.findByUsername(SEED_USERNAME).orElse(null);
+        if (existing != null) {
+            log.info("[UserBootstrap] Seed user '{}' already exists.", SEED_USERNAME);
+            // Idempotent: also seed defaults if sakitenma somehow has no categories yet
+            categorySeeder.seedIfEmpty(existing.getId());
             return;
         }
         User u = User.builder()
                 .username(SEED_USERNAME)
                 .passwordHash(encoder.encode(SEED_PASSWORD))
                 .build();
-        users.save(u);
-        log.info("[UserBootstrap] Created seed user '{}' (id={}). Your existing data is now accessible under this login.",
-                u.getUsername(), u.getId());
+        u = users.save(u);
+        log.info("[UserBootstrap] Created seed user '{}' (id={}).", u.getUsername(), u.getId());
+        categorySeeder.seedIfEmpty(u.getId());
     }
 }

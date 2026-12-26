@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   Debt, Salary, Saving, Summary, Expense, MonthlySummary, ForecastResponse, MonthlyBill,
-  SavingTransaction, TransferRequest,
+  SavingTransaction, TransferRequest, Category, CategoryType,
 } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
@@ -91,6 +91,26 @@ export class ApiService {
   getMonthly(year: number, month: number): Observable<MonthlySummary> {
     const params = new HttpParams().set('year', year).set('month', month);
     return this.http.get<MonthlySummary>(`${this.base}/api/monthly`, { params });
+  }
+
+  // Categories (per-user, per-type)
+  getCategories(type?: CategoryType): Observable<Category[]> {
+    let params = new HttpParams();
+    if (type) params = params.set('type', type);
+    return this.http.get<Category[]>(`${this.base}/api/categories`, { params });
+  }
+  createCategory(type: CategoryType, name: string): Observable<Category> {
+    return this.http.post<Category>(`${this.base}/api/categories`, { type, name });
+  }
+  updateCategory(id: number, name: string, type: CategoryType): Observable<Category> {
+    return this.http.put<Category>(`${this.base}/api/categories/${id}`, { type, name });
+  }
+  deleteCategory(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/categories/${id}`);
+  }
+  /** Adds any default categories the current user is missing. Returns the number added. */
+  seedDefaultCategories(): Observable<{ added: number }> {
+    return this.http.post<{ added: number }>(`${this.base}/api/categories/seed-defaults`, {});
   }
 
   // Forecast next N months

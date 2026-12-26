@@ -2,6 +2,7 @@ package com.budget.app.controller;
 
 import com.budget.app.entity.User;
 import com.budget.app.repository.UserRepository;
+import com.budget.app.service.CategorySeeder;
 import com.budget.app.service.JwtService;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
@@ -19,11 +20,13 @@ public class AuthController {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
+    private final CategorySeeder categorySeeder;
 
-    public AuthController(UserRepository users, PasswordEncoder encoder, JwtService jwt) {
+    public AuthController(UserRepository users, PasswordEncoder encoder, JwtService jwt, CategorySeeder categorySeeder) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
+        this.categorySeeder = categorySeeder;
     }
 
     @PostMapping("/register")
@@ -43,7 +46,9 @@ public class AuthController {
                 .username(u)
                 .passwordHash(encoder.encode(p))
                 .build();
-        users.save(user);
+        user = users.save(user);
+        // Seed default categories so the new user has sensible dropdowns from day 1
+        categorySeeder.seedIfEmpty(user.getId());
         return ResponseEntity.ok(tokenResponse(user));
     }
 

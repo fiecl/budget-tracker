@@ -1,0 +1,112 @@
+@if (error(); as err) {
+  <div class="mb-4 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200 p-4 text-sm animate-shake-x">{{ err }}</div>
+}
+@if (info(); as msg) {
+  <div class="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 p-3 text-sm animate-slide-down-fade">✓ {{ msg }}</div>
+}
+
+<section class="card mb-6">
+  <div class="flex items-center justify-between gap-4 flex-wrap">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-md">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Settings</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Manage categories for your budget records</p>
+      </div>
+    </div>
+    <button class="btn-ghost text-sm flex items-center gap-2 border border-slate-200 dark:border-slate-700"
+            (click)="loadDefaults()"
+            title="Add any default categories you're currently missing — non-destructive, won't duplicate.">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="23 4 23 10 17 10"/>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+      Load default categories
+    </button>
+  </div>
+  <div class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+    💡 Need a preset starting point? "Load default categories" fills in anything missing from the built-in defaults (Food, Rent, Credit Card, Emergency Fund, etc.) — it won't duplicate what you already have.
+  </div>
+</section>
+
+<!-- Four sections -->
+<div class="space-y-6">
+  @for (s of sections; track s.type) {
+    <section class="card">
+      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div>
+          <h2 class="section-title flex items-center gap-2" [ngClass]="s.icon">
+            {{ s.label }}
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">{{ s.description }}</p>
+        </div>
+        <span class="pill" [ngClass]="s.accent">{{ of(s.type)().length }} categor{{ of(s.type)().length === 1 ? 'y' : 'ies' }}</span>
+      </div>
+
+      <!-- Add new -->
+      <div class="flex gap-2 mb-4">
+        <input class="input flex-1" placeholder="New category name…"
+               [(ngModel)]="newName[s.type]"
+               (keydown.enter)="add(s.type)" />
+        <button class="btn-primary whitespace-nowrap" (click)="add(s.type)" [disabled]="!newName[s.type].trim()">
+          + Add
+        </button>
+      </div>
+
+      <!-- Category chips/rows -->
+      @if (of(s.type)().length === 0) {
+        <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">No categories yet. Add one above.</div>
+      } @else {
+        <div class="flex flex-wrap gap-2">
+          @for (c of of(s.type)(); track c.id) {
+            @if (editingId() === c.id) {
+              <div class="inline-flex items-center gap-1 rounded-full bg-white dark:bg-slate-700 border-2 border-brand-400 dark:border-brand-500 shadow-sm px-2 py-1">
+                <input class="input !py-0 !px-2 !h-7 !text-sm !w-32" [(ngModel)]="editDraft"
+                       (keydown.enter)="saveEdit(c)" (keydown.escape)="cancelEdit()" autofocus />
+                <button class="text-emerald-600 dark:text-emerald-400 p-1 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-full" (click)="saveEdit(c)" title="Save">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button class="text-slate-500 dark:text-slate-400 p-1 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-full" (click)="cancelEdit()" title="Cancel">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            } @else {
+              <div class="inline-flex items-center gap-1 rounded-full pl-3 pr-1 py-1 text-sm font-medium transition hover:shadow-md hover:-translate-y-0.5 animate-pop-in"
+                   [ngClass]="s.accent">
+                <span>{{ c.name }}</span>
+                <button class="p-1 hover:bg-white/50 dark:hover:bg-black/20 rounded-full transition" (click)="startEdit(c)" title="Rename">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                  </svg>
+                </button>
+                <button class="p-1 hover:bg-white/50 dark:hover:bg-black/20 rounded-full transition" (click)="remove(c)" title="Delete">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
+
+<p class="text-center text-xs text-slate-400 dark:text-slate-500 mt-6">
+  Deleting a category only removes the autocomplete option — existing records keep their label.
+</p>
+
+<app-confirm-dialog
+  [open]="confirmOpen()"
+  [title]="confirmTitle()"
+  [message]="confirmMessage()"
+  [confirmLabel]="confirmLabel()"
+  (cancel)="onConfirmNo()"
+  (confirm)="onConfirmYes()">
+</app-confirm-dialog>

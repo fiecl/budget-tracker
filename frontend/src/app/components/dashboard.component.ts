@@ -2,7 +2,7 @@ import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
-import { Debt, Salary, Saving, Summary, Expense, MonthlyBill, SortKey, SavingTransaction, TransactionType } from '../models/models';
+import { Debt, Salary, Saving, Summary, Expense, MonthlyBill, SortKey, SavingTransaction, TransactionType, Category } from '../models/models';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 import { forkJoin } from 'rxjs';
 
@@ -82,10 +82,12 @@ export class DashboardComponent implements OnInit {
   loading = signal(false);
   error = signal<string | null>(null);
 
-  readonly debtCategories = ['Credit Card', 'Loan', 'Mortgage', 'Car', 'Student', 'Other'];
-  readonly savingCategories = ['Emergency Fund', 'Investment', 'Retirement', 'Goal', 'General'];
-  readonly expenseCategories = ['Food', 'Groceries', 'Transport', 'Utilities', 'Entertainment', 'Shopping', 'Health', 'Other'];
-  readonly billCategories = ['Rent', 'Electricity', 'Water', 'Internet', 'Phone', 'Subscription', 'Insurance', 'Other'];
+  // Category lists are now sourced from the backend (per-user, managed in Settings)
+  categoriesAll = signal<Category[]>([]);
+  debtCategories = computed(() => this.categoriesAll().filter(c => c.type === 'DEBT').map(c => c.name));
+  savingCategories = computed(() => this.categoriesAll().filter(c => c.type === 'SAVING').map(c => c.name));
+  expenseCategories = computed(() => this.categoriesAll().filter(c => c.type === 'EXPENSE').map(c => c.name));
+  billCategories = computed(() => this.categoriesAll().filter(c => c.type === 'BILL').map(c => c.name));
 
   // Sort controls
   debtSort = signal<SortKey>('created');
@@ -154,6 +156,7 @@ export class DashboardComponent implements OnInit {
       expenses: this.api.getExpenses(),
       bills: this.api.getMonthlyBills(),
       summary: this.api.getSummary(),
+      categories: this.api.getCategories(),
     }).subscribe({
       next: (r) => {
         this.salaries.set(r.salaries);
@@ -162,6 +165,7 @@ export class DashboardComponent implements OnInit {
         this.expenses.set(r.expenses);
         this.bills.set(r.bills);
         this.summary.set(r.summary);
+        this.categoriesAll.set(r.categories);
         this.loading.set(false);
       },
       error: (e) => {

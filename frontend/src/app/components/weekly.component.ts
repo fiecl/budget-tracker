@@ -2,7 +2,7 @@ import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
-import { Expense, MonthlyBill, Saving } from '../models/models';
+import { Expense, MonthlyBill, Saving, Category } from '../models/models';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 import { forkJoin } from 'rxjs';
 
@@ -41,7 +41,9 @@ export class WeeklyComponent implements OnInit {
 
   savings = signal<Saving[]>([]);
 
-  readonly expenseCategories = ['Food', 'Groceries', 'Transport', 'Utilities', 'Entertainment', 'Shopping', 'Health', 'Other'];
+  // User-managed categories from the backend
+  categoriesAll = signal<Category[]>([]);
+  expenseCategories = computed(() => this.categoriesAll().filter(c => c.type === 'EXPENSE').map(c => c.name));
 
   // Historical horizon
   historyWeeks = signal(8);
@@ -63,12 +65,14 @@ export class WeeklyComponent implements OnInit {
       bills: this.api.getMonthlyBills(),
       budget: this.api.getWeeklyBudget(),
       savings: this.api.getSavings(),
+      categories: this.api.getCategories('EXPENSE'),
     }).subscribe({
       next: r => {
         this.expenses.set(r.expenses);
         this.bills.set(r.bills);
         this.weeklyBudget.set(r.budget.amount);
         this.savings.set(r.savings);
+        this.categoriesAll.set(r.categories);
         this.loading.set(false);
       },
       error: e => {

@@ -110,10 +110,11 @@
           <div class="text-xs text-slate-400 dark:text-slate-500">{{ group.items.length }} txn{{ group.items.length === 1 ? '' : 's' }}</div>
         </div>
         <div class="space-y-2">
-          @for (t of group.items; track t.id) {
-            <div class="flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+          @for (t of group.items; track t.id; let i = $index) {
+            <div class="group flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition hover-lift p-3 animate-fade-in-up"
+                 [ngClass]="'anim-delay-' + (i < 8 ? i : 7)">
               <!-- Icon -->
-              <div class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg font-bold"
+              <div class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg font-bold transition-transform duration-300 group-hover:scale-110"
                    [ngClass]="t.isTransfer
                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
                      : (t.type === 'DEPOSIT'

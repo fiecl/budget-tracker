@@ -171,23 +171,23 @@ Target: {{ formatMoney(w.target) }}
     <div class="col-span-3"><label class="label">Category</label>
       <select class="input" [(ngModel)]="newExpense.category">
         <option value="" disabled>Choose…</option>
-        @for (c of expenseCategories; track c) { <option [value]="c">{{ c }}</option> }
+        @for (c of expenseCategories(); track c) { <option [value]="c">{{ c }}</option> }
       </select>
     </div>
     <div class="col-span-2"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="newExpense.amount" min="0" /></div>
     <div class="col-span-3"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="newExpense.expenseDate" /></div>
-    <div class="col-span-12 sm:col-span-6">
+    <div class="col-span-12 sm:col-span-6 flex flex-col">
       <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional)</span></label>
-      <select class="input" [(ngModel)]="newExpense.monthlyBillId">
+      <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId">
         <option [ngValue]="null">— Not linked (adhoc) —</option>
         @for (b of bills(); track trackById($index, b)) {
           <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
         }
       </select>
     </div>
-    <div class="col-span-12 sm:col-span-6">
+    <div class="col-span-12 sm:col-span-6 flex flex-col">
       <label class="label">Deduct from savings <span class="text-slate-400 normal-case font-normal">(optional — creates a withdrawal)</span></label>
-      <select class="input" [(ngModel)]="newExpense.savingId">
+      <select class="input mt-auto" [(ngModel)]="newExpense.savingId">
         <option [ngValue]="null">— Don't touch savings —</option>
         @for (s of savings(); track s.id) {
           <option [ngValue]="s.id">💸 {{ s.bankName }} · {{ s.category }} ({{ formatMoney(s.amount) }})</option>

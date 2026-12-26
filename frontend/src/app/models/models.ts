@@ -123,3 +123,12 @@ export interface ForecastResponse {
 }
 
 export type SortKey = 'name' | 'amount' | 'created' | 'remainingMonths';
+
+export type CategoryType = 'EXPENSE' | 'BILL' | 'DEBT' | 'SAVING';
+
+export interface Category {
+  id?: number;
+  type: CategoryType;
+  name: string;
+  createdAt?: string;
+}

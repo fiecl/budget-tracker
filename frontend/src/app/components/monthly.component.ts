@@ -2,7 +2,7 @@ import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
-import { MonthlySummary, ForecastEntry, Expense, MonthlyBill, Debt, Saving } from '../models/models';
+import { MonthlySummary, ForecastEntry, Expense, MonthlyBill, Debt, Saving, Category } from '../models/models';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 // Response wrapper handled inline; we store entries + starting savings separately.
 
@@ -58,7 +58,9 @@ export class MonthlyComponent implements OnInit {
     return arr;
   })();
 
-  readonly expenseCategories = ['Food', 'Groceries', 'Transport', 'Utilities', 'Entertainment', 'Shopping', 'Health', 'Other'];
+  // Expense categories now come from the backend (user-managed in Settings)
+  categoriesAll = signal<Category[]>([]);
+  expenseCategories = computed(() => this.categoriesAll().filter(c => c.type === 'EXPENSE').map(c => c.name));
 
   expensesByCategoryArray = computed(() => {
     const m = this.monthly();
@@ -67,6 +69,66 @@ export class MonthlyComponent implements OnInit {
       .map(([category, amount]) => ({ category, amount }))
       .sort((a, b) => b.amount - a.amount);
   });
+
+  /** Richer per-category breakdown: count, average, min/max, and top expenses within each. */
+  expensesByCategoryEnriched = computed(() => {
+    const m = this.monthly();
+    if (!m?.expenses || m.expenses.length === 0) return [];
+
+    const groups = new Map<string, Expense[]>();
+    for (const e of m.expenses) {
+      const cat = e.category || 'Uncategorized';
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat)!.push(e);
+    }
+
+    return Array.from(groups.entries())
+      .map(([category, items]) => {
+        const amount = items.reduce((s, e) => s + Number(e.amount), 0);
+        const sorted = [...items].sort((a, b) => Number(b.amount) - Number(a.amount));
+        const amounts = items.map(e => Number(e.amount));
+        return {
+          category,
+          amount,
+          count: items.length,
+          average: amount / items.length,
+          max: Math.max(...amounts),
+          topExpenses: sorted.slice(0, 5),
+          extraCount: Math.max(0, items.length - 5),
+        };
+      })
+      .sort((a, b) => b.amount - a.amount);
+  });
+
+  /** Headline stats for the bottom insight strip. */
+  monthlyExpenseStats = computed(() => {
+    const m = this.monthly();
+    if (!m?.expenses || m.expenses.length === 0) return null;
+    const expenses = m.expenses;
+    const total = expenses.reduce((s, e) => s + Number(e.amount), 0);
+    const amounts = expenses.map(e => Number(e.amount));
+    const max = Math.max(...amounts);
+    const biggest = expenses.find(e => Number(e.amount) === max) || expenses[0];
+    const uniqueDates = new Set(expenses.map(e => e.expenseDate));
+    const daysInMonth = new Date(this.selectedYear(), this.selectedMonth(), 0).getDate();
+    return {
+      total,
+      count: expenses.length,
+      average: total / expenses.length,
+      biggest,
+      daysWithExpenses: uniqueDates.size,
+      daysInMonth,
+      dailyAvg: total / daysInMonth,
+    };
+  });
+
+  /** "yyyy-mm-dd" → "Dec 20" */
+  shortDate(iso: string): string {
+    try {
+      const d = new Date(iso + 'T00:00:00');
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    } catch { return iso; }
+  }
 
   payoffMilestones = computed(() => {
     const f = this.forecast();
@@ -106,6 +168,7 @@ export class MonthlyComponent implements OnInit {
       bills: this.api.getMonthlyBills(),
       debts: this.api.getDebts(),
       savings: this.api.getSavings(),
+      categories: this.api.getCategories('EXPENSE'),
     }).subscribe({
       next: (r) => {
         this.monthly.set(r.monthly);
@@ -114,6 +177,7 @@ export class MonthlyComponent implements OnInit {
         this.bills.set(r.bills);
         this.debts.set(r.debts);
         this.savings.set(r.savings);
+        this.categoriesAll.set(r.categories);
         this.loading.set(false);
       },
       error: (e) => {
@@ -267,6 +331,15 @@ export class MonthlyComponent implements OnInit {
   lastPayoffLabel = computed(() => {
     const items = this.debtTimeline().items;
     return items.length > 0 ? items[items.length - 1].endLabel : '';
+  });
+
+  /** Minimum width (px) for the timeline canvas. Scales ~28px per month so long
+   *  timelines become horizontally scrollable instead of clipping. */
+  timelineMinWidth = computed(() => {
+    const max = this.debtTimeline().maxMonths;
+    const PX_PER_MONTH = 28;
+    const FLOOR = 600;
+    return Math.max(FLOOR, max * PX_PER_MONTH);
   });
 
   trackById(_: number, item: { id?: number }) { return item.id ?? _; }

@@ -15,7 +15,7 @@ import { CommonModule } from '@angular/common';
 
         <!-- Dialog card -->
         <div class="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-2xl
-                    border border-slate-200 dark:border-slate-700 p-6 animate-fade-in-up"
+                    border border-slate-200 dark:border-slate-700 p-6 animate-scale-in"
              role="alertdialog" aria-modal="true">
           <!-- Top: icon + title + message -->
           <div class="flex items-start gap-4">

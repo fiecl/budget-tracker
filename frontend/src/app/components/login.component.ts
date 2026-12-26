@@ -25,7 +25,7 @@ import { AuthService } from '../services/auth.service';
           </div>
 
           @if (error()) {
-            <div class="mb-4 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200 px-4 py-3 text-sm animate-fade-in-up">
+            <div class="mb-4 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200 px-4 py-3 text-sm animate-shake-x">
               {{ error() }}
             </div>
           }
