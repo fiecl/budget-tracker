@@ -1,0 +1,76 @@
+# ─────────────────────────────────────────────────────────────
+# Documentation — kept local only for security.
+# These files describe infrastructure, deployment, and
+# attack-mitigation details that an attacker can use.
+# ─────────────────────────────────────────────────────────────
+*.md
+
+# ─────────────────────────────────────────────────────────────
+# Secrets & credentials — NEVER commit these.
+# ─────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*secret*
+*credential*
+id_rsa
+id_ed25519
+
+# ─────────────────────────────────────────────────────────────
+# OS & editor cruft
+# ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ─────────────────────────────────────────────────────────────
+# Backend build output
+# ─────────────────────────────────────────────────────────────
+backend/target/
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+*.class
+
+# ─────────────────────────────────────────────────────────────
+# Frontend build output & deps
+# ─────────────────────────────────────────────────────────────
+frontend/dist/
+frontend/.angular/
+frontend/node_modules/
+frontend/coverage/
+frontend/.env
+frontend/.env.*
+
+# ─────────────────────────────────────────────────────────────
+# Logs & runtime
+# ─────────────────────────────────────────────────────────────
+*.log
+logs/
+*.pid
+
+# ─────────────────────────────────────────────────────────────
+# Database dumps & backups (local)
+# ─────────────────────────────────────────────────────────────
+*.sql
+*.sql.gz
+*.dump
+backups/
+
+# ─────────────────────────────────────────────────────────────
+# Docker runtime data
+# ─────────────────────────────────────────────────────────────
+postgres-data/
+pg_data/
+*.tar
