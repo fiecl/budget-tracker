@@ -357,16 +357,27 @@ export class DashboardComponent implements OnInit {
     const id = this.txnOpenId();
     const mode = this.txnMode();
     if (id == null || (mode !== 'deposit' && mode !== 'withdraw')) return;
-    if (this.txnDraft.amount <= 0) return;
+    if (this.txnDraft.amount <= 0) {
+      this.error.set('Amount must be greater than zero.');
+      return;
+    }
     const payload: Partial<SavingTransaction> = {
       type: mode === 'deposit' ? 'DEPOSIT' : 'WITHDRAWAL',
       amount: this.txnDraft.amount,
       transactionDate: this.txnDraft.date,
       note: this.txnDraft.note || null,
     };
-    this.api.createSavingTransaction(id, payload).subscribe(() => {
-      this.closeTxnPanel();
-      this.refresh();
+    this.error.set(null);
+    this.api.createSavingTransaction(id, payload).subscribe({
+      next: () => {
+        this.closeTxnPanel();
+        this.refresh();
+      },
+      error: (e) => {
+        console.error('Failed to save transaction', e);
+        const msg = e?.error?.error || e?.error?.message || `Could not save ${mode}. Please try again.`;
+        this.error.set(msg);
+      },
     });
   }
   deleteTxn(txn: SavingTransaction) {

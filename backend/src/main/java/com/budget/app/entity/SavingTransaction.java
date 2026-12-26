@@ -24,7 +24,10 @@ public class SavingTransaction {
     @Column(name = "user_id")
     private Long userId;
 
-    @NotNull
+    /** Controller sets this from the URL path (/api/savings/{savingId}/transactions),
+     *  so it's intentionally NOT @NotNull on the entity to avoid Bean Validation
+     *  rejecting the request body before the controller can populate it. The DB
+     *  column is still nullable=false for integrity. */
     @Column(name = "saving_id", nullable = false)
     private Long savingId;
 
