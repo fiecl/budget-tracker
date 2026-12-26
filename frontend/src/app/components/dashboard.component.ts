@@ -25,7 +25,7 @@ export class DashboardComponent implements OnInit {
   newSalary: Salary = { source: '', amount: 0, bankName: '' };
   newDebt: Debt = { name: '', amount: 0, remainingMonths: 1, category: '' };
   newSaving: Saving = { bankName: '', category: '', amount: 0 };
-  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null };
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
   newBill: MonthlyBill = { name: '', amount: 0, category: '' };
 
   editingBillId = signal<number | null>(null);
@@ -211,7 +211,7 @@ export class DashboardComponent implements OnInit {
     // Treat empty / 0 as null (unlinked)
     if (!payload.monthlyBillId) payload.monthlyBillId = null;
     this.api.createExpense(payload).subscribe(() => {
-      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null };
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
       this.refresh();
     });
   }
@@ -220,6 +220,12 @@ export class DashboardComponent implements OnInit {
     if (id == null) return null;
     const b = this.bills().find(bb => bb.id === id);
     return b?.name ?? null;
+  }
+
+  savingNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const s = this.savings().find(ss => ss.id === id);
+    return s ? `${s.bankName} · ${s.category}` : null;
   }
 
   addBill() {

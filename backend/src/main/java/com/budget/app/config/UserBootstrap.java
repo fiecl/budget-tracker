@@ -4,6 +4,7 @@ import com.budget.app.entity.User;
 import com.budget.app.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
  * - Password is BCrypt-hashed; the plain-text value is never stored.
  */
 @Component
+@Order(1)
 @Slf4j
 public class UserBootstrap implements CommandLineRunner {
 

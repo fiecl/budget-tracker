@@ -8,14 +8,28 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
-    List<Expense> findByExpenseDateBetweenOrderByExpenseDateDesc(LocalDate start, LocalDate end);
-    List<Expense> findAllByOrderByExpenseDateDesc();
 
-    /** Null-out link on all expenses pointing to this bill — called when the bill is deleted
-     *  so linked expenses survive as plain (unlinked) adhoc entries. */
+    List<Expense> findAllByUserIdOrderByExpenseDateDesc(Long userId);
+
+    List<Expense> findByUserIdAndExpenseDateBetweenOrderByExpenseDateDesc(
+            Long userId, LocalDate start, LocalDate end);
+
+    Optional<Expense> findByIdAndUserId(Long id, Long userId);
+
+    boolean existsByIdAndUserId(Long id, Long userId);
+
+    /** Null-out link on all expenses of THIS user that point to the given bill. */
     @Modifying
-    @Query("update Expense e set e.monthlyBillId = null where e.monthlyBillId = :billId")
-    int unlinkFromBill(@Param("billId") Long billId);
+    @Query("update Expense e set e.monthlyBillId = null " +
+           "where e.monthlyBillId = :billId AND e.userId = :userId")
+    int unlinkFromBillForUser(@Param("billId") Long billId, @Param("userId") Long userId);
+
+    /** Null-out savings link on all expenses of THIS user that point to the given saving account. */
+    @Modifying
+    @Query("update Expense e set e.savingId = null, e.linkedTransactionId = null " +
+           "where e.savingId = :savingId AND e.userId = :userId")
+    int unlinkFromSavingForUser(@Param("savingId") Long savingId, @Param("userId") Long userId);
 }

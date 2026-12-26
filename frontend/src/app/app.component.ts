@@ -121,6 +121,10 @@ const ACCENT_META: { id: Accent; label: string; swatch: string }[] = [
                  class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 transition">
                 Monthly &amp; Forecast
               </a>
+              <a routerLink="/transactions" routerLinkActive="bg-brand-600 text-white shadow"
+                 class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 transition">
+                Transactions
+              </a>
               <a routerLink="/insights" routerLinkActive="bg-brand-600 text-white shadow"
                  class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 transition">
                 Insights

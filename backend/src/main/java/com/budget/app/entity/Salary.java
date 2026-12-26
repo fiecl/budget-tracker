@@ -19,6 +19,10 @@ public class Salary {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Owning user. Nullable in the DB (added by migration), but always set on new records. */
+    @Column(name = "user_id")
+    private Long userId;
+
     @NotBlank
     @Column(nullable = false)
     private String source;
@@ -31,8 +35,7 @@ public class Salary {
     @Column(name = "bank_name")
     private String bankName;
 
-    /** When this salary record became effective. NULL = effective from the beginning of time
-     *  (used for records created before versioning was introduced, treated as always active). */
+    /** When this salary record became effective. NULL = effective from the beginning of time. */
     @Column(name = "effective_from")
     private LocalDate effectiveFrom;
 

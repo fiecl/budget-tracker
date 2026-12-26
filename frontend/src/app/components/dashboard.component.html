@@ -444,12 +444,21 @@
       </div>
       <div class="col-span-2"><label class="label">Amount</label><input type="number" class="input" [(ngModel)]="newExpense.amount" min="0" /></div>
       <div class="col-span-3"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="newExpense.expenseDate" /></div>
-      <div class="col-span-12">
+      <div class="col-span-12 sm:col-span-6">
         <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional — stops double-counting against that bill's budget)</span></label>
         <select class="input" [(ngModel)]="newExpense.monthlyBillId">
           <option [ngValue]="null">— Not linked (adhoc) —</option>
           @for (b of bills(); track trackById($index, b)) {
             <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
+          }
+        </select>
+      </div>
+      <div class="col-span-12 sm:col-span-6">
+        <label class="label">Deduct from savings <span class="text-slate-400 normal-case font-normal">(optional — auto-creates a withdrawal)</span></label>
+        <select class="input" [(ngModel)]="newExpense.savingId">
+          <option [ngValue]="null">— Don't touch savings —</option>
+          @for (s of savings(); track s.id) {
+            <option [ngValue]="s.id">💸 {{ s.bankName }} · {{ s.category }} ({{ formatMoney(s.amount) }})</option>
           }
         </select>
       </div>
@@ -470,6 +479,11 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                   </svg>
                   {{ linkedBill }}
+                </span>
+              }
+              @if (savingNameFor(e.savingId); as linkedSaving) {
+                <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300" [title]="'Auto-withdrawn from ' + linkedSaving">
+                  💸 {{ linkedSaving }}
                 </span>
               }
             </div>

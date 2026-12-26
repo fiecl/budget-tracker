@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -21,8 +22,10 @@ import java.time.LocalDate;
 public class SavingsMigration {
 
     /** On startup, convert legacy Saving.amount values into "Initial balance" transactions.
-     *  Idempotent: if a saving already has at least one transaction, it's skipped. */
+     *  Idempotent: if a saving already has at least one transaction, it's skipped.
+     *  Runs AFTER DataOwnershipMigration so parent savings already have a user_id. */
     @Bean
+    @Order(10)
     public ApplicationRunner migrateLegacySavings(SavingRepository savingRepo,
                                                    SavingTransactionRepository txnRepo) {
         return args -> doMigration(savingRepo, txnRepo);
@@ -35,6 +38,7 @@ public class SavingsMigration {
             if (s.getAmount() != null && s.getAmount().compareTo(BigDecimal.ZERO) > 0
                     && !txnRepo.existsBySavingId(s.getId())) {
                 SavingTransaction init = SavingTransaction.builder()
+                        .userId(s.getUserId())   // inherit from parent saving
                         .savingId(s.getId())
                         .type(TransactionType.DEPOSIT)
                         .amount(s.getAmount())

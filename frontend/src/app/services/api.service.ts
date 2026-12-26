@@ -45,6 +45,10 @@ export class ApiService {
   deleteSavingTransaction(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/savings/transactions/${id}`);
   }
+  /** ALL transactions for the current user, newest first. Powers the Transaction History page. */
+  getAllTransactions(): Observable<SavingTransaction[]> {
+    return this.http.get<SavingTransaction[]>(`${this.base}/api/savings/transactions`);
+  }
   transferBetweenSavings(req: TransferRequest): Observable<SavingTransaction[]> {
     return this.http.post<SavingTransaction[]>(`${this.base}/api/savings/transfer`, req);
   }

@@ -2,6 +2,7 @@ package com.budget.app.controller;
 
 import com.budget.app.entity.Debt;
 import com.budget.app.repository.DebtRepository;
+import com.budget.app.service.CurrentUserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,23 +17,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DebtController {
     private final DebtRepository repo;
+    private final CurrentUserService currentUser;
 
-    /** Compute the first day of the first month this debt is no longer active.
-     *  Called when the user provides remainingMonths on create/update. */
-    /** First day of the month AFTER today — the first month of future payments. */
     public static LocalDate computeFirstActiveMonth() {
         return LocalDate.now().withDayOfMonth(1).plusMonths(1);
     }
 
-    /** First day of the first month this debt is no longer active.
-     *  = firstActiveMonth + N (where N payments are due starting next month). */
     public static LocalDate computeEndDate(int remainingMonths) {
         return computeFirstActiveMonth().plusMonths(Math.max(0, remainingMonths));
     }
 
-    /** Live "months left" = payments still ahead. 0 once debt is done.
-     *  For a debt whose firstActiveMonth is in the future (just-added debts),
-     *  counts from firstActiveMonth. For debts already active, counts from current month. */
     public static int computeRemainingMonths(Debt d) {
         if (d.getEndDate() == null) return 0;
         LocalDate today = LocalDate.now().withDayOfMonth(1);
@@ -42,7 +36,6 @@ public class DebtController {
         return (int) ChronoUnit.MONTHS.between(startPoint, d.getEndDate());
     }
 
-    /** Injects live remainingMonths into a Debt's in-memory field so the JSON response is accurate. */
     private Debt withLiveRemaining(Debt d) {
         d.setRemainingMonths(computeRemainingMonths(d));
         return d;
@@ -50,21 +43,24 @@ public class DebtController {
 
     @GetMapping
     public List<Debt> all() {
-        return repo.findAll().stream().map(this::withLiveRemaining).toList();
+        return repo.findAllByUserId(currentUser.getUserId()).stream()
+                .map(this::withLiveRemaining).toList();
     }
 
     @PostMapping
     public Debt create(@Valid @RequestBody Debt d) {
+        d.setUserId(currentUser.getUserId());
+        d.setId(null);
         int rm = d.getRemainingMonths() == null ? 0 : d.getRemainingMonths();
         d.setFirstActiveMonth(computeFirstActiveMonth());
         d.setEndDate(computeEndDate(rm));
-        Debt saved = repo.save(d);
-        return withLiveRemaining(saved);
+        return withLiveRemaining(repo.save(d));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Debt> update(@PathVariable Long id, @Valid @RequestBody Debt d) {
-        return repo.findById(id).map(existing -> {
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(existing -> {
             existing.setName(d.getName());
             existing.setAmount(d.getAmount());
             existing.setCategory(d.getCategory());
@@ -73,15 +69,16 @@ public class DebtController {
                 existing.setFirstActiveMonth(computeFirstActiveMonth());
                 existing.setEndDate(computeEndDate(d.getRemainingMonths()));
             }
-            Debt saved = repo.save(existing);
-            return ResponseEntity.ok(withLiveRemaining(saved));
+            return ResponseEntity.ok(withLiveRemaining(repo.save(existing)));
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        if (!repo.existsById(id)) return ResponseEntity.notFound().build();
-        repo.deleteById(id);
-        return ResponseEntity.noContent().build();
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(d -> {
+            repo.delete(d);
+            return ResponseEntity.noContent().<Void>build();
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

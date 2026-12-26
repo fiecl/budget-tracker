@@ -34,6 +34,7 @@ export interface SavingTransaction {
   transactionDate: string; // ISO yyyy-mm-dd
   note?: string | null;
   transferGroupId?: string | null;
+  sourceExpenseId?: number | null; // set when auto-created from an adhoc expense
   createdAt?: string;
 }
 
@@ -52,6 +53,10 @@ export interface Expense {
   category: string;
   expenseDate: string;
   monthlyBillId?: number | null;
+  /** Optional: Savings bank this expense is deducted from. Auto-creates a Withdrawal. */
+  savingId?: number | null;
+  /** Internal: id of the auto-created linked transaction (if any). */
+  linkedTransactionId?: number | null;
 }
 
 export interface MonthlyBill {

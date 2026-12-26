@@ -7,12 +7,21 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface SalaryRepository extends JpaRepository<Salary, Long> {
-    /** Salaries that were effective for ANY part of the given date range.
-     *  NULL effectiveFrom = "always has been active" (legacy records included). */
-    @Query("SELECT s FROM Salary s WHERE " +
+
+    List<Salary> findAllByUserId(Long userId);
+
+    Optional<Salary> findByIdAndUserId(Long id, Long userId);
+
+    boolean existsByIdAndUserId(Long id, Long userId);
+
+    @Query("SELECT s FROM Salary s WHERE s.userId = :userId AND " +
            "(s.effectiveFrom IS NULL OR s.effectiveFrom <= :end) AND " +
            "(s.effectiveTo IS NULL OR s.effectiveTo >= :start)")
-    List<Salary> findActiveForDateRange(@Param("start") LocalDate start, @Param("end") LocalDate end);
+    List<Salary> findActiveForDateRange(
+            @Param("userId") Long userId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
 }

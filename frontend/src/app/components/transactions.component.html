@@ -1,0 +1,189 @@
+@if (error(); as err) {
+  <div class="mb-6 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200 p-4 text-sm">{{ err }}</div>
+}
+
+<!-- Header & stats -->
+<section class="card mb-6">
+  <div class="flex items-center justify-between flex-wrap gap-3 mb-5">
+    <div>
+      <h2 class="section-title flex items-center gap-2">
+        <svg class="w-6 h-6 text-brand-600 dark:text-brand-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-5"/>
+        </svg>
+        Transaction History
+      </h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Every deposit, withdrawal and transfer across all savings accounts</p>
+    </div>
+    <button class="btn-ghost text-xs" (click)="refresh()" [disabled]="loading()">
+      @if (loading()) { Loading… } @else { ↻ Refresh }
+    </button>
+  </div>
+
+  <!-- Stat tiles -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 p-4">
+      <div class="text-xs uppercase font-semibold tracking-wider text-emerald-700 dark:text-emerald-300">Total deposits</div>
+      <div class="text-2xl font-bold text-emerald-700 dark:text-emerald-200 mt-1">{{ formatMoney(totalDeposits()) }}</div>
+    </div>
+    <div class="rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-700 p-4">
+      <div class="text-xs uppercase font-semibold tracking-wider text-rose-700 dark:text-rose-300">Total withdrawals</div>
+      <div class="text-2xl font-bold text-rose-700 dark:text-rose-200 mt-1">{{ formatMoney(totalWithdrawals()) }}</div>
+    </div>
+    <div class="rounded-xl p-4 border"
+         [ngClass]="netChange() >= 0
+           ? 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-700'
+           : 'bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-700'">
+      <div class="text-xs uppercase font-semibold tracking-wider"
+           [ngClass]="netChange() >= 0
+             ? 'text-emerald-700 dark:text-emerald-300'
+             : 'text-rose-700 dark:text-rose-300'">
+        Net change
+      </div>
+      <div class="text-2xl font-bold mt-1"
+           [ngClass]="netChange() >= 0
+             ? 'text-emerald-700 dark:text-emerald-200'
+             : 'text-rose-700 dark:text-rose-200'">
+        {{ netChange() >= 0 ? '+' : '' }}{{ formatMoney(netChange()) }}
+      </div>
+    </div>
+  </div>
+
+  <div class="text-xs text-slate-500 dark:text-slate-400 mt-3">
+    Showing <strong>{{ filtered().length }}</strong> of <strong>{{ transactions().length }}</strong> transactions
+    @if (activeFilterCount() > 0) { · <button class="text-brand-600 dark:text-brand-400 hover:underline" (click)="clearFilters()">Clear {{ activeFilterCount() }} filter{{ activeFilterCount() === 1 ? '' : 's' }}</button> }
+  </div>
+</section>
+
+<!-- Filters -->
+<section class="card mb-6">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div>
+      <label class="label">Type</label>
+      <select class="input" [ngModel]="filterType()" (ngModelChange)="filterType.set($event)">
+        <option value="all">All</option>
+        <option value="DEPOSIT">💰 Deposits</option>
+        <option value="WITHDRAWAL">💸 Withdrawals</option>
+        <option value="TRANSFER">🔄 Transfers</option>
+      </select>
+    </div>
+    <div>
+      <label class="label">Account</label>
+      <select class="input" [ngModel]="filterSavingId()" (ngModelChange)="filterSavingId.set($event)">
+        <option [ngValue]="'all'">All accounts</option>
+        @for (s of savings(); track s.id) {
+          <option [ngValue]="s.id">{{ s.bankName }} · {{ s.category }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="label">From</label>
+      <input type="date" class="input" [ngModel]="filterStartDate()" (ngModelChange)="filterStartDate.set($event)" />
+    </div>
+    <div>
+      <label class="label">To</label>
+      <input type="date" class="input" [ngModel]="filterEndDate()" (ngModelChange)="filterEndDate.set($event)" />
+    </div>
+  </div>
+</section>
+
+<!-- Transaction list (grouped by date) -->
+<section class="card">
+  @if (filtered().length === 0 && !loading()) {
+    <div class="text-center py-12 text-slate-400 dark:text-slate-500">
+      <svg class="w-16 h-16 mx-auto mb-3 opacity-40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-5"/>
+      </svg>
+      <div class="text-sm font-semibold mb-1">No transactions match</div>
+      <div class="text-xs">
+        @if (activeFilterCount() > 0) { Try clearing some filters. }
+        @else { Add savings accounts and record deposits/withdrawals on the Dashboard. }
+      </div>
+    </div>
+  }
+
+  <div class="space-y-6">
+    @for (group of grouped(); track group.date) {
+      <div class="animate-fade-in-up">
+        <div class="flex items-center gap-2 mb-2 sticky top-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm z-10 py-1">
+          <div class="text-sm font-bold text-slate-700 dark:text-slate-200">{{ formatDate(group.date) }}</div>
+          <div class="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
+          <div class="text-xs text-slate-400 dark:text-slate-500">{{ group.items.length }} txn{{ group.items.length === 1 ? '' : 's' }}</div>
+        </div>
+        <div class="space-y-2">
+          @for (t of group.items; track t.id) {
+            <div class="flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition p-3">
+              <!-- Icon -->
+              <div class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg font-bold"
+                   [ngClass]="t.isTransfer
+                     ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                     : (t.type === 'DEPOSIT'
+                       ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                       : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300')">
+                @if (t.isTransfer) {
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                    <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                  </svg>
+                } @else if (t.type === 'DEPOSIT') {
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+                  </svg>
+                } @else {
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>
+                  </svg>
+                }
+              </div>
+
+              <!-- Description -->
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                    {{ t.note || (t.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal') }}
+                  </div>
+                  @if (t.isTransfer) {
+                    <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">🔄 Transfer</span>
+                  }
+                  @if (t.isFromExpense) {
+                    <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">🧾 From expense</span>
+                  }
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {{ savingName(t.savingId) }}
+                </div>
+              </div>
+
+              <!-- Amount -->
+              <div class="text-right shrink-0">
+                <div class="font-bold text-lg"
+                     [class.text-emerald-600]="t.type === 'DEPOSIT'"
+                     [class.dark:text-emerald-400]="t.type === 'DEPOSIT'"
+                     [class.text-rose-600]="t.type === 'WITHDRAWAL'"
+                     [class.dark:text-rose-400]="t.type === 'WITHDRAWAL'">
+                  {{ t.type === 'DEPOSIT' ? '+' : '-' }}{{ formatMoney(t.amount) }}
+                </div>
+              </div>
+
+              <!-- Delete -->
+              <button class="btn-danger px-2.5 py-1.5 text-xs shrink-0" (click)="removeTxn(t)" title="Delete">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/>
+                  <path d="M10 11v6M14 11v6"/>
+                </svg>
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</section>
+
+<app-confirm-dialog
+  [open]="confirmOpen()"
+  [title]="confirmTitle()"
+  [message]="confirmMessage()"
+  [confirmLabel]="confirmLabel()"
+  (cancel)="onConfirmNo()"
+  (confirm)="onConfirmYes()">
+</app-confirm-dialog>

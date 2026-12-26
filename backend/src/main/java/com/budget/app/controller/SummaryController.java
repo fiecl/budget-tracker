@@ -10,6 +10,7 @@ import com.budget.app.repository.MonthlyBillRepository;
 import com.budget.app.repository.SalaryRepository;
 import com.budget.app.repository.SavingRepository;
 import com.budget.app.repository.SavingTransactionRepository;
+import com.budget.app.service.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,21 +34,22 @@ public class SummaryController {
     private final MonthlyBillRepository billRepo;
     private final ExpenseRepository expenseRepo;
     private final SavingTransactionRepository txnRepo;
+    private final CurrentUserService currentUser;
 
     @GetMapping
     public Map<String, Object> summary() {
+        Long uid = currentUser.getUserId();
         YearMonth ym = YearMonth.now();
         LocalDate start = ym.atDay(1);
         LocalDate end = ym.atEndOfMonth();
 
-        List<Salary> activeSalaries = salaryRepo.findActiveForDateRange(start, end);
+        List<Salary> activeSalaries = salaryRepo.findActiveForDateRange(uid, start, end);
         BigDecimal totalSalaries = activeSalaries.stream()
                 .map(s -> s.getAmount() == null ? BigDecimal.ZERO : s.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Debt active for THIS month if firstActiveMonth <= start < endDate
         final LocalDate monthStart = start;
-        BigDecimal totalMonthlyDebt = debtRepo.findAll().stream()
+        BigDecimal totalMonthlyDebt = debtRepo.findAllByUserId(uid).stream()
                 .map(d -> {
                     if (d.getAmount() == null || d.getEndDate() == null || !d.getEndDate().isAfter(monthStart)) {
                         return BigDecimal.ZERO;
@@ -59,8 +61,8 @@ public class SummaryController {
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<Expense> monthExpenses = expenseRepo.findByExpenseDateBetweenOrderByExpenseDateDesc(start, end);
-        List<MonthlyBill> activeBills = billRepo.findActiveForDateRange(start, end);
+        List<Expense> monthExpenses = expenseRepo.findByUserIdAndExpenseDateBetweenOrderByExpenseDateDesc(uid, start, end);
+        List<MonthlyBill> activeBills = billRepo.findActiveForDateRange(uid, start, end);
 
         Map<Long, BigDecimal> linkedSpendByBill = monthExpenses.stream()
                 .filter(e -> e.getMonthlyBillId() != null)
@@ -87,8 +89,7 @@ public class SummaryController {
                 .map(b -> b.getAmount() == null ? BigDecimal.ZERO : b.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Savings now computed from transactions
-        BigDecimal totalSavings = txnRepo.computeTotalBalance();
+        BigDecimal totalSavings = txnRepo.computeTotalBalance(uid);
         if (totalSavings == null) totalSavings = BigDecimal.ZERO;
 
         BigDecimal monthlyNet = totalSalaries
@@ -96,10 +97,9 @@ public class SummaryController {
                 .subtract(effectiveMonthlyBills)
                 .subtract(unlinkedExpenses);
 
-        // Per-bank: sum each saving's computed balance
         Map<String, BigDecimal> savingsByBank = new HashMap<>();
-        for (Saving s : savingRepo.findAll()) {
-            BigDecimal bal = txnRepo.computeBalance(s.getId());
+        for (Saving s : savingRepo.findAllByUserId(uid)) {
+            BigDecimal bal = txnRepo.computeBalance(s.getId(), uid);
             if (bal == null) bal = BigDecimal.ZERO;
             savingsByBank.merge(s.getBankName(), bal, BigDecimal::add);
         }

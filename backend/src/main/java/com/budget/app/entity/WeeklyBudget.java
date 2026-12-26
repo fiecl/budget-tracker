@@ -18,6 +18,9 @@ public class WeeklyBudget {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @NotNull
     @DecimalMin("0.0")
     @Column(nullable = false, precision = 19, scale = 2)

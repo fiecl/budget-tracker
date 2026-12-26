@@ -3,8 +3,10 @@ package com.budget.app.controller;
 import com.budget.app.entity.Saving;
 import com.budget.app.entity.SavingTransaction;
 import com.budget.app.entity.TransactionType;
+import com.budget.app.repository.ExpenseRepository;
 import com.budget.app.repository.SavingRepository;
 import com.budget.app.repository.SavingTransactionRepository;
+import com.budget.app.service.CurrentUserService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,29 +23,35 @@ import java.util.List;
 public class SavingController {
     private final SavingRepository repo;
     private final SavingTransactionRepository txnRepo;
+    private final ExpenseRepository expenseRepo;
+    private final CurrentUserService currentUser;
 
-    private void injectBalance(Saving s) {
-        BigDecimal bal = txnRepo.computeBalance(s.getId());
+    private void injectBalance(Saving s, Long uid) {
+        BigDecimal bal = txnRepo.computeBalance(s.getId(), uid);
         s.setAmount(bal == null ? BigDecimal.ZERO : bal);
     }
 
     @GetMapping
     public List<Saving> all() {
-        List<Saving> savings = repo.findAll();
-        for (Saving s : savings) injectBalance(s);
+        Long uid = currentUser.getUserId();
+        List<Saving> savings = repo.findAllByUserId(uid);
+        for (Saving s : savings) injectBalance(s, uid);
         return savings;
     }
 
-    /** Create a new savings account. If `amount` > 0, auto-creates an "Initial deposit" transaction. */
     @Transactional
     @PostMapping
     public Saving create(@Valid @RequestBody Saving s) {
+        Long uid = currentUser.getUserId();
         BigDecimal initial = s.getAmount();
-        s.setAmount(BigDecimal.ZERO); // balance comes from transactions
+        s.setUserId(uid);
+        s.setId(null);
+        s.setAmount(BigDecimal.ZERO);
         Saving saved = repo.save(s);
 
         if (initial != null && initial.compareTo(BigDecimal.ZERO) > 0) {
             txnRepo.save(SavingTransaction.builder()
+                    .userId(uid)
                     .savingId(saved.getId())
                     .type(TransactionType.DEPOSIT)
                     .amount(initial)
@@ -51,18 +59,18 @@ public class SavingController {
                     .note("Initial deposit")
                     .build());
         }
-        injectBalance(saved);
+        injectBalance(saved, uid);
         return saved;
     }
 
-    /** Update bank name or category only — balance is managed through transactions. */
     @PutMapping("/{id}")
     public ResponseEntity<Saving> update(@PathVariable Long id, @Valid @RequestBody Saving s) {
-        return repo.findById(id).map(existing -> {
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(existing -> {
             existing.setBankName(s.getBankName());
             existing.setCategory(s.getCategory());
             Saving saved = repo.save(existing);
-            injectBalance(saved);
+            injectBalance(saved, uid);
             return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -70,9 +78,14 @@ public class SavingController {
     @Transactional
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        if (!repo.existsById(id)) return ResponseEntity.notFound().build();
-        txnRepo.deleteBySavingId(id);
-        repo.deleteById(id);
-        return ResponseEntity.noContent().build();
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(s -> {
+            // Unlink any adhoc expenses that pointed to this account first (so the FK on
+            // linked_transaction_id doesn't dangle after the transactions are wiped).
+            expenseRepo.unlinkFromSavingForUser(id, uid);
+            txnRepo.deleteBySavingIdAndUserId(id, uid);
+            repo.delete(s);
+            return ResponseEntity.noContent().<Void>build();
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

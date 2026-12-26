@@ -19,6 +19,9 @@ public class Expense {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @NotBlank
     @Column(nullable = false)
     private String name;
@@ -36,8 +39,16 @@ public class Expense {
     @Column(name = "expense_date", nullable = false)
     private LocalDate expenseDate;
 
-    /** Optional link to a MonthlyBill — when set, this expense counts toward that bill's budget
-     *  instead of being added on top (prevents double-counting). */
     @Column(name = "monthly_bill_id")
     private Long monthlyBillId;
+
+    /** Optional: which Savings account this expense is deducted from.
+     *  When set, a matching Withdrawal SavingTransaction is auto-created
+     *  so Total Savings reflects the real bank balance. */
+    @Column(name = "saving_id")
+    private Long savingId;
+
+    /** Internal: id of the auto-created SavingTransaction, so we can sync/delete it. */
+    @Column(name = "linked_transaction_id")
+    private Long linkedTransactionId;
 }

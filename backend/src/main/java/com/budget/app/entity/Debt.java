@@ -22,6 +22,9 @@ public class Debt {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @NotBlank
     @Column(nullable = false)
     private String name;
@@ -31,9 +34,6 @@ public class Debt {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
-    /** Stored column (legacy). We keep writing to this for backward-compat and read-after-write,
-     *  but the TRUTH is `endDate`. On GET responses, controllers overwrite this field in-memory
-     *  with the live value computed from endDate. */
     @Column(name = "remaining_months")
     private Integer remainingMonths;
 
@@ -41,15 +41,10 @@ public class Debt {
     @Column(nullable = false)
     private String category;
 
-    /** First day of the first month where this debt is no longer active.
-     *  E.g. create Dec 26 with remainingMonths=1 → firstActiveMonth=Jan 1, endDate=Feb 1
-     *  (debt active Jan only). */
     @Column(name = "end_date")
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private LocalDate endDate;
 
-    /** First day of the first month this debt has an active payment.
-     *  On create/update, defaults to (today's month + 1). Legacy/null means "always active since forever". */
     @Column(name = "first_active_month")
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private LocalDate firstActiveMonth;

@@ -21,6 +21,9 @@ public class SavingTransaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @NotNull
     @Column(name = "saving_id", nullable = false)
     private Long savingId;
@@ -42,9 +45,13 @@ public class SavingTransaction {
     @Column(length = 500)
     private String note;
 
-    /** Shared UUID between the two sides of a transfer. NULL for standalone deposit/withdrawal. */
     @Column(name = "transfer_group_id", length = 40)
     private String transferGroupId;
+
+    /** Reverse link: if this withdrawal was auto-created from an Expense, this holds that expense's id.
+     *  NULL for standalone deposits/withdrawals and for transfers. */
+    @Column(name = "source_expense_id")
+    private Long sourceExpenseId;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

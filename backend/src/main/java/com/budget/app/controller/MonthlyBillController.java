@@ -3,6 +3,7 @@ package com.budget.app.controller;
 import com.budget.app.entity.MonthlyBill;
 import com.budget.app.repository.ExpenseRepository;
 import com.budget.app.repository.MonthlyBillRepository;
+import com.budget.app.service.CurrentUserService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +19,17 @@ import java.util.List;
 public class MonthlyBillController {
     private final MonthlyBillRepository repo;
     private final ExpenseRepository expenseRepo;
+    private final CurrentUserService currentUser;
 
     @GetMapping
-    public List<MonthlyBill> all() { return repo.findAll(); }
+    public List<MonthlyBill> all() {
+        return repo.findAllByUserId(currentUser.getUserId());
+    }
 
     @PostMapping
     public MonthlyBill create(@Valid @RequestBody MonthlyBill b) {
+        b.setUserId(currentUser.getUserId());
+        b.setId(null);
         if (b.getEffectiveFrom() == null) {
             b.setEffectiveFrom(LocalDate.now().withDayOfMonth(1));
         }
@@ -32,7 +38,8 @@ public class MonthlyBillController {
 
     @PutMapping("/{id}")
     public ResponseEntity<MonthlyBill> update(@PathVariable Long id, @Valid @RequestBody MonthlyBill b) {
-        return repo.findById(id).map(existing -> {
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(existing -> {
             existing.setName(b.getName());
             existing.setAmount(b.getAmount());
             existing.setCategory(b.getCategory());
@@ -45,7 +52,8 @@ public class MonthlyBillController {
     @Transactional
     @PostMapping("/{id}/version")
     public ResponseEntity<MonthlyBill> createVersion(@PathVariable Long id, @Valid @RequestBody MonthlyBill newRecord) {
-        return repo.findById(id).map(old -> {
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(old -> {
             LocalDate effectiveFrom = newRecord.getEffectiveFrom() != null
                     ? newRecord.getEffectiveFrom()
                     : LocalDate.now().withDayOfMonth(1);
@@ -54,6 +62,7 @@ public class MonthlyBillController {
             repo.save(old);
 
             MonthlyBill version = MonthlyBill.builder()
+                    .userId(uid)
                     .name(old.getName())
                     .category(old.getCategory())
                     .amount(newRecord.getAmount())
@@ -64,14 +73,14 @@ public class MonthlyBillController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    /** HARD DELETE: fully removes the bill and unlinks any adhoc expenses that
-     *  pointed to it (so they become plain expenses). Confirmation handled by the UI. */
     @Transactional
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        if (!repo.existsById(id)) return ResponseEntity.notFound().build();
-        expenseRepo.unlinkFromBill(id);
-        repo.deleteById(id);
-        return ResponseEntity.noContent().build();
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(b -> {
+            expenseRepo.unlinkFromBillForUser(id, uid);
+            repo.delete(b);
+            return ResponseEntity.noContent().<Void>build();
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

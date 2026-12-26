@@ -2,7 +2,7 @@ import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
-import { MonthlySummary, ForecastEntry, Expense, MonthlyBill, Debt } from '../models/models';
+import { MonthlySummary, ForecastEntry, Expense, MonthlyBill, Debt, Saving } from '../models/models';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 // Response wrapper handled inline; we store entries + starting savings separately.
 
@@ -37,11 +37,12 @@ export class MonthlyComponent implements OnInit {
   startingSavings = signal<number>(0);
   bills = signal<MonthlyBill[]>([]);
   debts = signal<Debt[]>([]);
+  savings = signal<Saving[]>([]);
   loading = signal(false);
   error = signal<string | null>(null);
 
   // Expense form (inside selected month)
-  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null };
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null, savingId: null };
 
   readonly months = [
     { v: 1, n: 'Jan' }, { v: 2, n: 'Feb' }, { v: 3, n: 'Mar' },
@@ -104,6 +105,7 @@ export class MonthlyComponent implements OnInit {
       forecast: this.api.getForecast(this.forecastMonths()),
       bills: this.api.getMonthlyBills(),
       debts: this.api.getDebts(),
+      savings: this.api.getSavings(),
     }).subscribe({
       next: (r) => {
         this.monthly.set(r.monthly);
@@ -111,6 +113,7 @@ export class MonthlyComponent implements OnInit {
         this.startingSavings.set(r.forecast.startingSavings);
         this.bills.set(r.bills);
         this.debts.set(r.debts);
+        this.savings.set(r.savings);
         this.loading.set(false);
       },
       error: (e) => {
@@ -127,12 +130,19 @@ export class MonthlyComponent implements OnInit {
     return b?.name ?? null;
   }
 
+  savingNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const s = this.savings().find(ss => ss.id === id);
+    return s ? `${s.bankName} · ${s.category}` : null;
+  }
+
   addExpense() {
     if (!this.newExpense.name || !this.newExpense.category || this.newExpense.amount <= 0) return;
     const payload = { ...this.newExpense };
     if (!payload.monthlyBillId) payload.monthlyBillId = null;
+    if (!payload.savingId) payload.savingId = null;
     this.api.createExpense(payload).subscribe(() => {
-      this.newExpense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null };
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null, savingId: null };
       this.resetExpenseDate();
       this.refresh();
     });

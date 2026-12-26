@@ -3,13 +3,12 @@ package com.budget.app.controller;
 import com.budget.app.entity.Debt;
 import com.budget.app.entity.Expense;
 import com.budget.app.entity.MonthlyBill;
-import com.budget.app.entity.Salary;
 import com.budget.app.repository.DebtRepository;
 import com.budget.app.repository.ExpenseRepository;
 import com.budget.app.repository.MonthlyBillRepository;
 import com.budget.app.repository.SalaryRepository;
-import com.budget.app.repository.SavingRepository;
 import com.budget.app.repository.SavingTransactionRepository;
+import com.budget.app.service.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,12 +29,9 @@ public class MonthlyController {
     private final SalaryRepository salaryRepo;
     private final ExpenseRepository expenseRepo;
     private final MonthlyBillRepository billRepo;
-    private final SavingRepository savingRepo;
     private final SavingTransactionRepository txnRepo;
+    private final CurrentUserService currentUser;
 
-    /** Monthly payment ONLY if debt is active in this month:
-     *  firstActiveMonth <= monthStart AND monthStart < endDate.
-     *  A null firstActiveMonth means "active since forever" (legacy/untouched records). */
     private BigDecimal monthlyPaymentActiveFor(Debt d, LocalDate monthStart) {
         if (d.getAmount() == null) return BigDecimal.ZERO;
         if (d.getEndDate() == null || !d.getEndDate().isAfter(monthStart)) return BigDecimal.ZERO;
@@ -43,8 +39,8 @@ public class MonthlyController {
         return d.getAmount();
     }
 
-    private BigDecimal totalSavings() {
-        BigDecimal t = txnRepo.computeTotalBalance();
+    private BigDecimal totalSavings(Long uid) {
+        BigDecimal t = txnRepo.computeTotalBalance(uid);
         return t == null ? BigDecimal.ZERO : t;
     }
 
@@ -53,22 +49,21 @@ public class MonthlyController {
             @RequestParam int year,
             @RequestParam int month) {
 
+        Long uid = currentUser.getUserId();
         YearMonth ym = YearMonth.of(year, month);
         LocalDate start = ym.atDay(1);
         LocalDate end = ym.atEndOfMonth();
 
-        // Salaries + Bills effective for THIS month (historical accuracy)
-        List<Salary> monthSalaries = salaryRepo.findActiveForDateRange(start, end);
-        BigDecimal totalSalaries = monthSalaries.stream()
+        BigDecimal totalSalaries = salaryRepo.findActiveForDateRange(uid, start, end).stream()
                 .map(s -> s.getAmount() == null ? BigDecimal.ZERO : s.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal totalMonthlyDebt = debtRepo.findAll().stream()
+        BigDecimal totalMonthlyDebt = debtRepo.findAllByUserId(uid).stream()
                 .map(d -> monthlyPaymentActiveFor(d, start))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<MonthlyBill> bills = billRepo.findActiveForDateRange(start, end);
-        List<Expense> monthExpenses = expenseRepo.findByExpenseDateBetweenOrderByExpenseDateDesc(start, end);
+        List<MonthlyBill> bills = billRepo.findActiveForDateRange(uid, start, end);
+        List<Expense> monthExpenses = expenseRepo.findByUserIdAndExpenseDateBetweenOrderByExpenseDateDesc(uid, start, end);
 
         Map<Long, BigDecimal> linkedSpendByBill = monthExpenses.stream()
                 .filter(e -> e.getMonthlyBillId() != null)
@@ -144,9 +139,10 @@ public class MonthlyController {
     public Map<String, Object> forecast(
             @RequestParam(defaultValue = "12") int months) {
 
+        Long uid = currentUser.getUserId();
         YearMonth current = YearMonth.now();
-        BigDecimal startingSavings = totalSavings();
-        List<Debt> debts = debtRepo.findAll();
+        BigDecimal startingSavings = totalSavings(uid);
+        List<Debt> debts = debtRepo.findAllByUserId(uid);
 
         List<Map<String, Object>> entries = new ArrayList<>();
         BigDecimal cumulativeSavings = BigDecimal.ZERO;
@@ -156,12 +152,11 @@ public class MonthlyController {
             LocalDate ms = ym.atDay(1);
             LocalDate me = ym.atEndOfMonth();
 
-            // Use effective-at-time salaries and bills
-            BigDecimal monthSalaries = salaryRepo.findActiveForDateRange(ms, me).stream()
+            BigDecimal monthSalaries = salaryRepo.findActiveForDateRange(uid, ms, me).stream()
                     .map(s -> s.getAmount() == null ? BigDecimal.ZERO : s.getAmount())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            BigDecimal monthBills = billRepo.findActiveForDateRange(ms, me).stream()
+            BigDecimal monthBills = billRepo.findActiveForDateRange(uid, ms, me).stream()
                     .map(b -> b.getAmount() == null ? BigDecimal.ZERO : b.getAmount())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -177,11 +172,7 @@ public class MonthlyController {
 
             BigDecimal monthNet = monthSalaries.subtract(monthDebtPayment).subtract(monthBills);
 
-            // Projected balance at the START of this month (before this month's net is realized).
-            // So the first row (current month) shows your CURRENT savings balance, not current + this month's net.
             BigDecimal projectedTotalSavings = startingSavings.add(cumulativeSavings);
-
-            // Only AFTER capturing projectedTotalSavings do we add this month's net for future iterations
             cumulativeSavings = cumulativeSavings.add(monthNet);
 
             Map<String, Object> entry = new LinkedHashMap<>();

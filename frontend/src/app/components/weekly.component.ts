@@ -2,7 +2,7 @@ import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
-import { Expense, MonthlyBill } from '../models/models';
+import { Expense, MonthlyBill, Saving } from '../models/models';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 import { forkJoin } from 'rxjs';
 
@@ -37,7 +37,9 @@ export class WeeklyComponent implements OnInit {
   targetDraft = 0;
 
   todayISO = new Date().toISOString().slice(0, 10);
-  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null };
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
+
+  savings = signal<Saving[]>([]);
 
   readonly expenseCategories = ['Food', 'Groceries', 'Transport', 'Utilities', 'Entertainment', 'Shopping', 'Health', 'Other'];
 
@@ -60,11 +62,13 @@ export class WeeklyComponent implements OnInit {
       expenses: this.api.getExpenses(),
       bills: this.api.getMonthlyBills(),
       budget: this.api.getWeeklyBudget(),
+      savings: this.api.getSavings(),
     }).subscribe({
       next: r => {
         this.expenses.set(r.expenses);
         this.bills.set(r.bills);
         this.weeklyBudget.set(r.budget.amount);
+        this.savings.set(r.savings);
         this.loading.set(false);
       },
       error: e => {
@@ -227,10 +231,17 @@ export class WeeklyComponent implements OnInit {
     if (!this.newExpense.name || !this.newExpense.category || this.newExpense.amount <= 0) return;
     const payload = { ...this.newExpense };
     if (!payload.monthlyBillId) payload.monthlyBillId = null;
+    if (!payload.savingId) payload.savingId = null;
     this.api.createExpense(payload).subscribe(() => {
-      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null };
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
       this.refresh();
     });
+  }
+
+  savingNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const s = this.savings().find(ss => ss.id === id);
+    return s ? `${s.bankName} · ${s.category}` : null;
   }
 
   // Confirm dialog state

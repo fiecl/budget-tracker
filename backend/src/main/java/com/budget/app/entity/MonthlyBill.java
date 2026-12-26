@@ -21,6 +21,9 @@ public class MonthlyBill {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @NotBlank
     @Column(nullable = false)
     private String name;
@@ -38,11 +41,9 @@ public class MonthlyBill {
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
-    /** When this bill record became effective. NULL = always-active (legacy records). */
     @Column(name = "effective_from")
     private LocalDate effectiveFrom;
 
-    /** When this bill record stopped being effective. NULL = still active. */
     @Column(name = "effective_to")
     private LocalDate effectiveTo;
 }

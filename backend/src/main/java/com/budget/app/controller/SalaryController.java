@@ -2,6 +2,7 @@ package com.budget.app.controller;
 
 import com.budget.app.entity.Salary;
 import com.budget.app.repository.SalaryRepository;
+import com.budget.app.service.CurrentUserService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,12 +17,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SalaryController {
     private final SalaryRepository repo;
+    private final CurrentUserService currentUser;
 
     @GetMapping
-    public List<Salary> all() { return repo.findAll(); }
+    public List<Salary> all() {
+        return repo.findAllByUserId(currentUser.getUserId());
+    }
 
     @PostMapping
     public Salary create(@Valid @RequestBody Salary s) {
+        s.setUserId(currentUser.getUserId());
+        s.setId(null);
         if (s.getEffectiveFrom() == null) {
             s.setEffectiveFrom(LocalDate.now().withDayOfMonth(1));
         }
@@ -30,7 +36,8 @@ public class SalaryController {
 
     @PutMapping("/{id}")
     public ResponseEntity<Salary> update(@PathVariable Long id, @Valid @RequestBody Salary s) {
-        return repo.findById(id).map(existing -> {
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(existing -> {
             existing.setSource(s.getSource());
             existing.setAmount(s.getAmount());
             existing.setBankName(s.getBankName());
@@ -43,7 +50,8 @@ public class SalaryController {
     @Transactional
     @PostMapping("/{id}/version")
     public ResponseEntity<Salary> createVersion(@PathVariable Long id, @Valid @RequestBody Salary newRecord) {
-        return repo.findById(id).map(old -> {
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(old -> {
             LocalDate effectiveFrom = newRecord.getEffectiveFrom() != null
                     ? newRecord.getEffectiveFrom()
                     : LocalDate.now().withDayOfMonth(1);
@@ -52,6 +60,7 @@ public class SalaryController {
             repo.save(old);
 
             Salary version = Salary.builder()
+                    .userId(uid)
                     .source(old.getSource())
                     .bankName(old.getBankName())
                     .amount(newRecord.getAmount())
@@ -62,11 +71,12 @@ public class SalaryController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    /** HARD DELETE: fully removes the record. Confirmation is handled by the UI. */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        if (!repo.existsById(id)) return ResponseEntity.notFound().build();
-        repo.deleteById(id);
-        return ResponseEntity.noContent().build();
+        Long uid = currentUser.getUserId();
+        return repo.findByIdAndUserId(id, uid).map(s -> {
+            repo.delete(s);
+            return ResponseEntity.noContent().<Void>build();
+        }).orElse(ResponseEntity.notFound().build());
     }
 }
