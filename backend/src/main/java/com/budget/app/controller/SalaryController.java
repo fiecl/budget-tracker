@@ -47,11 +47,20 @@ public class SalaryController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    /** Create a new effective-date version of a salary record.
+     *  Deliberately NOT @Valid — the request body only needs to supply `amount` and
+     *  optionally `effectiveFrom`. The version's source/bankName are inherited from
+     *  the existing record, so we skip full-entity bean validation (which would
+     *  otherwise reject empty source). Manual validation of what we actually need
+     *  is done below. */
     @Transactional
     @PostMapping("/{id}/version")
-    public ResponseEntity<Salary> createVersion(@PathVariable Long id, @Valid @RequestBody Salary newRecord) {
+    public ResponseEntity<?> createVersion(@PathVariable Long id, @RequestBody Salary newRecord) {
         Long uid = currentUser.getUserId();
-        return repo.findByIdAndUserId(id, uid).map(old -> {
+        if (newRecord.getAmount() == null || newRecord.getAmount().compareTo(java.math.BigDecimal.ZERO) < 0) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", "Amount is required and must be non-negative"));
+        }
+        return repo.findByIdAndUserId(id, uid).<ResponseEntity<?>>map(old -> {
             LocalDate effectiveFrom = newRecord.getEffectiveFrom() != null
                     ? newRecord.getEffectiveFrom()
                     : LocalDate.now().withDayOfMonth(1);
@@ -68,7 +77,7 @@ public class SalaryController {
                     .effectiveTo(null)
                     .build();
             return ResponseEntity.ok(repo.save(version));
-        }).orElse(ResponseEntity.notFound().build());
+        }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")

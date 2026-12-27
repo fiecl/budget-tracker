@@ -300,9 +300,17 @@ export class DashboardComponent implements OnInit {
   saveVersionSalary() {
     const id = this.versioningSalaryId();
     if (id == null || this.versionDraft.amount < 0) return;
-    this.api.createSalaryVersion(id, this.versionDraft.amount, this.versionDraft.effectiveFrom).subscribe(() => {
-      this.versioningSalaryId.set(null);
-      this.refresh();
+    this.error.set(null);
+    this.api.createSalaryVersion(id, this.versionDraft.amount, this.versionDraft.effectiveFrom).subscribe({
+      next: () => {
+        this.versioningSalaryId.set(null);
+        this.refresh();
+      },
+      error: (e) => {
+        console.error('Failed to save salary version', e);
+        const msg = e?.error?.error || e?.error?.message || 'Could not save the salary change. Please try again.';
+        this.error.set(msg);
+      },
     });
   }
 
@@ -316,9 +324,17 @@ export class DashboardComponent implements OnInit {
   saveVersionBill() {
     const id = this.versioningBillId();
     if (id == null || this.versionDraft.amount < 0) return;
-    this.api.createBillVersion(id, this.versionDraft.amount, this.versionDraft.effectiveFrom).subscribe(() => {
-      this.versioningBillId.set(null);
-      this.refresh();
+    this.error.set(null);
+    this.api.createBillVersion(id, this.versionDraft.amount, this.versionDraft.effectiveFrom).subscribe({
+      next: () => {
+        this.versioningBillId.set(null);
+        this.refresh();
+      },
+      error: (e) => {
+        console.error('Failed to save bill version', e);
+        const msg = e?.error?.error || e?.error?.message || 'Could not save the bill change. Please try again.';
+        this.error.set(msg);
+      },
     });
   }
 

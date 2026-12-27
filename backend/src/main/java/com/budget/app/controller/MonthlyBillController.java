@@ -49,11 +49,18 @@ public class MonthlyBillController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    /** Create a new effective-date version of a monthly bill.
+     *  Deliberately NOT @Valid — inherits name/category from the existing record; we
+     *  only need amount + optional effectiveFrom from the request body. Manual
+     *  validation below covers that. */
     @Transactional
     @PostMapping("/{id}/version")
-    public ResponseEntity<MonthlyBill> createVersion(@PathVariable Long id, @Valid @RequestBody MonthlyBill newRecord) {
+    public ResponseEntity<?> createVersion(@PathVariable Long id, @RequestBody MonthlyBill newRecord) {
         Long uid = currentUser.getUserId();
-        return repo.findByIdAndUserId(id, uid).map(old -> {
+        if (newRecord.getAmount() == null || newRecord.getAmount().compareTo(java.math.BigDecimal.ZERO) < 0) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("error", "Amount is required and must be non-negative"));
+        }
+        return repo.findByIdAndUserId(id, uid).<ResponseEntity<?>>map(old -> {
             LocalDate effectiveFrom = newRecord.getEffectiveFrom() != null
                     ? newRecord.getEffectiveFrom()
                     : LocalDate.now().withDayOfMonth(1);
@@ -70,7 +77,7 @@ public class MonthlyBillController {
                     .effectiveTo(null)
                     .build();
             return ResponseEntity.ok(repo.save(version));
-        }).orElse(ResponseEntity.notFound().build());
+        }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @Transactional
