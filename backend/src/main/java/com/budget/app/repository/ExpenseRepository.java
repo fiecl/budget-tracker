@@ -32,4 +32,10 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @Query("update Expense e set e.savingId = null, e.linkedTransactionId = null " +
            "where e.savingId = :savingId AND e.userId = :userId")
     int unlinkFromSavingForUser(@Param("savingId") Long savingId, @Param("userId") Long userId);
+
+    /** Null-out debt link on all expenses of THIS user that point to the given debt. */
+    @Modifying
+    @Query("update Expense e set e.debtId = null " +
+           "where e.debtId = :debtId AND e.userId = :userId")
+    int unlinkFromDebtForUser(@Param("debtId") Long debtId, @Param("userId") Long userId);
 }

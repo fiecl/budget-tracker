@@ -58,7 +58,8 @@ public class MonthlyController {
                 .map(s -> s.getAmount() == null ? BigDecimal.ZERO : s.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal totalMonthlyDebt = debtRepo.findAllByUserId(uid).stream()
+        List<Debt> debts = debtRepo.findAllByUserId(uid);
+        BigDecimal plannedMonthlyDebt = debts.stream()
                 .map(d -> monthlyPaymentActiveFor(d, start))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -69,6 +70,15 @@ public class MonthlyController {
                 .filter(e -> e.getMonthlyBillId() != null)
                 .collect(Collectors.groupingBy(
                         Expense::getMonthlyBillId,
+                        Collectors.reducing(BigDecimal.ZERO,
+                                e -> e.getAmount() == null ? BigDecimal.ZERO : e.getAmount(),
+                                BigDecimal::add)
+                ));
+
+        Map<Long, BigDecimal> linkedSpendByDebt = monthExpenses.stream()
+                .filter(e -> e.getDebtId() != null)
+                .collect(Collectors.groupingBy(
+                        Expense::getDebtId,
                         Collectors.reducing(BigDecimal.ZERO,
                                 e -> e.getAmount() == null ? BigDecimal.ZERO : e.getAmount(),
                                 BigDecimal::add)
@@ -94,8 +104,30 @@ public class MonthlyController {
             billBreakdown.add(row);
         }
 
+        // Debt breakdown — same anti-double-count logic as bills
+        BigDecimal effectiveMonthlyDebt = BigDecimal.ZERO;
+        List<Map<String, Object>> debtBreakdown = new ArrayList<>();
+        for (Debt d : debts) {
+            BigDecimal budget = monthlyPaymentActiveFor(d, start);
+            if (budget.compareTo(BigDecimal.ZERO) == 0) continue; // debt not active this month
+            BigDecimal linked = linkedSpendByDebt.getOrDefault(d.getId(), BigDecimal.ZERO);
+            BigDecimal effective = budget.max(linked);
+            boolean overBudget = linked.compareTo(budget) > 0;
+            effectiveMonthlyDebt = effectiveMonthlyDebt.add(effective);
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("debtId", d.getId());
+            row.put("debtName", d.getName());
+            row.put("category", d.getCategory());
+            row.put("budget", budget);
+            row.put("linkedSpent", linked);
+            row.put("effective", effective);
+            row.put("overBudget", overBudget);
+            debtBreakdown.add(row);
+        }
+
         BigDecimal unlinkedExpenses = monthExpenses.stream()
-                .filter(e -> e.getMonthlyBillId() == null)
+                .filter(e -> e.getMonthlyBillId() == null && e.getDebtId() == null)
                 .map(e -> e.getAmount() == null ? BigDecimal.ZERO : e.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -113,7 +145,7 @@ public class MonthlyController {
         );
 
         BigDecimal remaining = totalSalaries
-                .subtract(totalMonthlyDebt)
+                .subtract(effectiveMonthlyDebt)
                 .subtract(effectiveMonthlyBills)
                 .subtract(unlinkedExpenses);
 
@@ -121,7 +153,8 @@ public class MonthlyController {
         out.put("year", year);
         out.put("month", month);
         out.put("totalSalaries", totalSalaries);
-        out.put("totalMonthlyDebt", totalMonthlyDebt);
+        out.put("totalMonthlyDebt", effectiveMonthlyDebt);
+        out.put("plannedMonthlyDebt", plannedMonthlyDebt);
         out.put("totalMonthlyBills", effectiveMonthlyBills);
         out.put("plannedMonthlyBills", bills.stream()
                 .map(b -> b.getAmount() == null ? BigDecimal.ZERO : b.getAmount())
@@ -132,6 +165,7 @@ public class MonthlyController {
         out.put("expenses", monthExpenses);
         out.put("expensesByCategory", expensesByCategory);
         out.put("billBreakdown", billBreakdown);
+        out.put("debtBreakdown", debtBreakdown);
         return out;
     }
 

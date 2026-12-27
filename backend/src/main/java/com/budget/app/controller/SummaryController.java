@@ -49,17 +49,15 @@ public class SummaryController {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         final LocalDate monthStart = start;
-        BigDecimal totalMonthlyDebt = debtRepo.findAllByUserId(uid).stream()
-                .map(d -> {
-                    if (d.getAmount() == null || d.getEndDate() == null || !d.getEndDate().isAfter(monthStart)) {
-                        return BigDecimal.ZERO;
-                    }
-                    if (d.getFirstActiveMonth() != null && d.getFirstActiveMonth().isAfter(monthStart)) {
-                        return BigDecimal.ZERO;
-                    }
-                    return d.getAmount();
-                })
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var debts = debtRepo.findAllByUserId(uid);
+
+        // Planned debt payment per debt this month (for anti-double-count)
+        Map<Long, BigDecimal> plannedDebtPayment = new HashMap<>();
+        for (var d : debts) {
+            if (d.getAmount() == null || d.getEndDate() == null || !d.getEndDate().isAfter(monthStart)) continue;
+            if (d.getFirstActiveMonth() != null && d.getFirstActiveMonth().isAfter(monthStart)) continue;
+            plannedDebtPayment.put(d.getId(), d.getAmount());
+        }
 
         List<Expense> monthExpenses = expenseRepo.findByUserIdAndExpenseDateBetweenOrderByExpenseDateDesc(uid, start, end);
         List<MonthlyBill> activeBills = billRepo.findActiveForDateRange(uid, start, end);
@@ -73,6 +71,15 @@ public class SummaryController {
                                 BigDecimal::add)
                 ));
 
+        Map<Long, BigDecimal> linkedSpendByDebt = monthExpenses.stream()
+                .filter(e -> e.getDebtId() != null)
+                .collect(Collectors.groupingBy(
+                        Expense::getDebtId,
+                        Collectors.reducing(BigDecimal.ZERO,
+                                e -> e.getAmount() == null ? BigDecimal.ZERO : e.getAmount(),
+                                BigDecimal::add)
+                ));
+
         BigDecimal effectiveMonthlyBills = BigDecimal.ZERO;
         for (MonthlyBill b : activeBills) {
             BigDecimal budget = b.getAmount() == null ? BigDecimal.ZERO : b.getAmount();
@@ -80,8 +87,16 @@ public class SummaryController {
             effectiveMonthlyBills = effectiveMonthlyBills.add(budget.max(linked));
         }
 
+        // Effective debt = max(planned payment, linked expenses) per debt
+        BigDecimal totalMonthlyDebt = BigDecimal.ZERO;
+        for (Map.Entry<Long, BigDecimal> entry : plannedDebtPayment.entrySet()) {
+            BigDecimal budget = entry.getValue();
+            BigDecimal linked = linkedSpendByDebt.getOrDefault(entry.getKey(), BigDecimal.ZERO);
+            totalMonthlyDebt = totalMonthlyDebt.add(budget.max(linked));
+        }
+
         BigDecimal unlinkedExpenses = monthExpenses.stream()
-                .filter(e -> e.getMonthlyBillId() == null)
+                .filter(e -> e.getMonthlyBillId() == null && e.getDebtId() == null)
                 .map(e -> e.getAmount() == null ? BigDecimal.ZERO : e.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 

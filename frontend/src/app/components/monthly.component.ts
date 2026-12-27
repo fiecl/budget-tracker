@@ -42,7 +42,7 @@ export class MonthlyComponent implements OnInit {
   error = signal<string | null>(null);
 
   // Expense form (inside selected month)
-  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null, savingId: null };
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null, debtId: null, savingId: null };
 
   readonly months = [
     { v: 1, n: 'Jan' }, { v: 2, n: 'Feb' }, { v: 3, n: 'Mar' },
@@ -200,13 +200,27 @@ export class MonthlyComponent implements OnInit {
     return s ? `${s.bankName} · ${s.category}` : null;
   }
 
+  debtNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const d = this.debts().find(dd => dd.id === id);
+    return d?.name ?? null;
+  }
+
+  onExpenseDebtChange() {
+    if (this.newExpense.debtId != null) this.newExpense.monthlyBillId = null;
+  }
+  onExpenseBillChange() {
+    if (this.newExpense.monthlyBillId != null) this.newExpense.debtId = null;
+  }
+
   addExpense() {
     if (!this.newExpense.name || !this.newExpense.category || this.newExpense.amount <= 0) return;
     const payload = { ...this.newExpense };
     if (!payload.monthlyBillId) payload.monthlyBillId = null;
+    if (!payload.debtId) payload.debtId = null;
     if (!payload.savingId) payload.savingId = null;
     this.api.createExpense(payload).subscribe(() => {
-      this.newExpense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null, savingId: null };
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: '', monthlyBillId: null, debtId: null, savingId: null };
       this.resetExpenseDate();
       this.refresh();
     });

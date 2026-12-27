@@ -25,7 +25,7 @@ export class DashboardComponent implements OnInit {
   newSalary: Salary = { source: '', amount: 0, bankName: '' };
   newDebt: Debt = { name: '', amount: 0, remainingMonths: 1, category: '' };
   newSaving: Saving = { bankName: '', category: '', amount: 0 };
-  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, debtId: null, savingId: null };
   newBill: MonthlyBill = { name: '', amount: 0, category: '' };
 
   editingBillId = signal<number | null>(null);
@@ -215,7 +215,7 @@ export class DashboardComponent implements OnInit {
     // Treat empty / 0 as null (unlinked)
     if (!payload.monthlyBillId) payload.monthlyBillId = null;
     this.api.createExpense(payload).subscribe(() => {
-      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, debtId: null, savingId: null };
       this.refresh();
     });
   }
@@ -230,6 +230,20 @@ export class DashboardComponent implements OnInit {
     if (id == null) return null;
     const s = this.savings().find(ss => ss.id === id);
     return s ? `${s.bankName} · ${s.category}` : null;
+  }
+
+  debtNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const d = this.debts().find(dd => dd.id === id);
+    return d?.name ?? null;
+  }
+
+  /** When user picks a debt, clear monthlyBillId (they're mutually exclusive). */
+  onExpenseDebtChange() {
+    if (this.newExpense.debtId != null) this.newExpense.monthlyBillId = null;
+  }
+  onExpenseBillChange() {
+    if (this.newExpense.monthlyBillId != null) this.newExpense.debtId = null;
   }
 
   addBill() {

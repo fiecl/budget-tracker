@@ -178,7 +178,7 @@ Target: {{ formatMoney(w.target) }}
     <div class="col-span-3"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="newExpense.expenseDate" /></div>
     <div class="col-span-12 sm:col-span-6 flex flex-col">
       <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional)</span></label>
-      <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId">
+      <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId" (ngModelChange)="onExpenseBillChange()">
         <option [ngValue]="null">— Not linked (adhoc) —</option>
         @for (b of bills(); track trackById($index, b)) {
           <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
@@ -186,6 +186,15 @@ Target: {{ formatMoney(w.target) }}
       </select>
     </div>
     <div class="col-span-12 sm:col-span-6 flex flex-col">
+      <label class="label">Link to a debt payment <span class="text-slate-400 normal-case font-normal">(optional)</span></label>
+      <select class="input mt-auto" [(ngModel)]="newExpense.debtId" (ngModelChange)="onExpenseDebtChange()">
+        <option [ngValue]="null">— Not a debt payment —</option>
+        @for (d of debts(); track d.id) {
+          <option [ngValue]="d.id">💳 {{ d.name }} ({{ formatMoney(d.amount) }}/mo)</option>
+        }
+      </select>
+    </div>
+    <div class="col-span-12 flex flex-col">
       <label class="label">Deduct from savings <span class="text-slate-400 normal-case font-normal">(optional — creates a withdrawal)</span></label>
       <select class="input mt-auto" [(ngModel)]="newExpense.savingId">
         <option [ngValue]="null">— Don't touch savings —</option>
@@ -207,6 +216,9 @@ Target: {{ formatMoney(w.target) }}
             <span class="text-xs text-slate-500 dark:text-slate-400">{{ e.expenseDate }}</span>
             @if (billNameFor(e.monthlyBillId); as linkedBill) {
               <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">🔗 {{ linkedBill }}</span>
+            }
+            @if (debtNameFor(e.debtId); as linkedDebt) {
+              <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300">💳 {{ linkedDebt }}</span>
             }
             @if (savingNameFor(e.savingId); as linkedSaving) {
               <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300" [title]="'Auto-withdrawn from ' + linkedSaving">💸 {{ linkedSaving }}</span>

@@ -53,6 +53,8 @@ export interface Expense {
   category: string;
   expenseDate: string;
   monthlyBillId?: number | null;
+  /** Optional: Debt this expense is a payment against. Prevents double-counting with the planned monthly payment. Mutually exclusive with monthlyBillId. */
+  debtId?: number | null;
   /** Optional: Savings bank this expense is deducted from. Auto-creates a Withdrawal. */
   savingId?: number | null;
   /** Internal: id of the auto-created linked transaction (if any). */
@@ -90,11 +92,22 @@ export interface BillBreakdownRow {
   overBudget: boolean;
 }
 
+export interface DebtBreakdownRow {
+  debtId: number;
+  debtName: string;
+  category: string;
+  budget: number;
+  linkedSpent: number;
+  effective: number;
+  overBudget: boolean;
+}
+
 export interface MonthlySummary {
   year: number;
   month: number;
   totalSalaries: number;
-  totalMonthlyDebt: number;
+  totalMonthlyDebt: number;        // effective (max of planned vs. linked spend)
+  plannedMonthlyDebt?: number;     // sum of planned debt payments
   totalMonthlyBills: number;
   plannedMonthlyBills: number;
   unlinkedExpenses: number;
@@ -103,6 +116,7 @@ export interface MonthlySummary {
   expenses: Expense[];
   expensesByCategory: Record<string, number>;
   billBreakdown: BillBreakdownRow[];
+  debtBreakdown?: DebtBreakdownRow[];
 }
 
 export interface ForecastEntry {

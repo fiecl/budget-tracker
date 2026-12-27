@@ -2,7 +2,7 @@ import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api.service';
-import { Expense, MonthlyBill, Saving, Category } from '../models/models';
+import { Expense, MonthlyBill, Saving, Category, Debt } from '../models/models';
 import { ConfirmDialogComponent } from './confirm-dialog.component';
 import { forkJoin } from 'rxjs';
 
@@ -37,9 +37,10 @@ export class WeeklyComponent implements OnInit {
   targetDraft = 0;
 
   todayISO = new Date().toISOString().slice(0, 10);
-  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
+  newExpense: Expense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, debtId: null, savingId: null };
 
   savings = signal<Saving[]>([]);
+  debts = signal<Debt[]>([]);
 
   // User-managed categories from the backend
   categoriesAll = signal<Category[]>([]);
@@ -65,6 +66,7 @@ export class WeeklyComponent implements OnInit {
       bills: this.api.getMonthlyBills(),
       budget: this.api.getWeeklyBudget(),
       savings: this.api.getSavings(),
+      debts: this.api.getDebts(),
       categories: this.api.getCategories('EXPENSE'),
     }).subscribe({
       next: r => {
@@ -72,6 +74,7 @@ export class WeeklyComponent implements OnInit {
         this.bills.set(r.bills);
         this.weeklyBudget.set(r.budget.amount);
         this.savings.set(r.savings);
+        this.debts.set(r.debts);
         this.categoriesAll.set(r.categories);
         this.loading.set(false);
       },
@@ -235,9 +238,10 @@ export class WeeklyComponent implements OnInit {
     if (!this.newExpense.name || !this.newExpense.category || this.newExpense.amount <= 0) return;
     const payload = { ...this.newExpense };
     if (!payload.monthlyBillId) payload.monthlyBillId = null;
+    if (!payload.debtId) payload.debtId = null;
     if (!payload.savingId) payload.savingId = null;
     this.api.createExpense(payload).subscribe(() => {
-      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, savingId: null };
+      this.newExpense = { name: '', amount: 0, category: '', expenseDate: this.todayISO, monthlyBillId: null, debtId: null, savingId: null };
       this.refresh();
     });
   }
@@ -246,6 +250,19 @@ export class WeeklyComponent implements OnInit {
     if (id == null) return null;
     const s = this.savings().find(ss => ss.id === id);
     return s ? `${s.bankName} · ${s.category}` : null;
+  }
+
+  debtNameFor(id: number | null | undefined): string | null {
+    if (id == null) return null;
+    const d = this.debts().find(dd => dd.id === id);
+    return d?.name ?? null;
+  }
+
+  onExpenseDebtChange() {
+    if (this.newExpense.debtId != null) this.newExpense.monthlyBillId = null;
+  }
+  onExpenseBillChange() {
+    if (this.newExpense.monthlyBillId != null) this.newExpense.debtId = null;
   }
 
   // Confirm dialog state

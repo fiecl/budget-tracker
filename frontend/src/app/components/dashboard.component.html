@@ -446,7 +446,7 @@
       <div class="col-span-3"><label class="label">Date</label><input type="date" class="input" [(ngModel)]="newExpense.expenseDate" /></div>
       <div class="col-span-12 sm:col-span-6 flex flex-col">
         <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional — avoids double-counting)</span></label>
-        <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId">
+        <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId" (ngModelChange)="onExpenseBillChange()">
           <option [ngValue]="null">— Not linked (adhoc) —</option>
           @for (b of bills(); track trackById($index, b)) {
             <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
@@ -454,6 +454,15 @@
         </select>
       </div>
       <div class="col-span-12 sm:col-span-6 flex flex-col">
+        <label class="label">Link to a debt payment <span class="text-slate-400 normal-case font-normal">(optional — avoids double-counting)</span></label>
+        <select class="input mt-auto" [(ngModel)]="newExpense.debtId" (ngModelChange)="onExpenseDebtChange()">
+          <option [ngValue]="null">— Not a debt payment —</option>
+          @for (d of debts(); track d.id) {
+            <option [ngValue]="d.id">💳 {{ d.name }} ({{ formatMoney(d.amount) }}/mo · {{ d.remainingMonths }} mo left)</option>
+          }
+        </select>
+      </div>
+      <div class="col-span-12 flex flex-col">
         <label class="label">Deduct from savings <span class="text-slate-400 normal-case font-normal">(optional — auto-creates a withdrawal)</span></label>
         <select class="input mt-auto" [(ngModel)]="newExpense.savingId">
           <option [ngValue]="null">— Don't touch savings —</option>
@@ -479,6 +488,11 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                   </svg>
                   {{ linkedBill }}
+                </span>
+              }
+              @if (debtNameFor(e.debtId); as linkedDebt) {
+                <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300" [title]="'Counts against ' + linkedDebt + ' debt payment'">
+                  💳 {{ linkedDebt }}
                 </span>
               }
               @if (savingNameFor(e.savingId); as linkedSaving) {

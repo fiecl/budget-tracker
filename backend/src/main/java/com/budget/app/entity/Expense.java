@@ -42,6 +42,12 @@ public class Expense {
     @Column(name = "monthly_bill_id")
     private Long monthlyBillId;
 
+    /** Optional link to a Debt — when set, this expense counts against that debt's
+     *  monthly payment instead of being added on top (prevents double-counting with
+     *  the planned debt amount, same behavior as monthlyBillId). */
+    @Column(name = "debt_id")
+    private Long debtId;
+
     /** Optional: which Savings account this expense is deducted from.
      *  When set, a matching Withdrawal SavingTransaction is auto-created
      *  so Total Savings reflects the real bank balance. */

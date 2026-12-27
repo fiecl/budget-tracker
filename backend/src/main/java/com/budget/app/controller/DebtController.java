@@ -2,7 +2,9 @@ package com.budget.app.controller;
 
 import com.budget.app.entity.Debt;
 import com.budget.app.repository.DebtRepository;
+import com.budget.app.repository.ExpenseRepository;
 import com.budget.app.service.CurrentUserService;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DebtController {
     private final DebtRepository repo;
+    private final ExpenseRepository expenseRepo;
     private final CurrentUserService currentUser;
 
     public static LocalDate computeFirstActiveMonth() {
@@ -73,10 +76,13 @@ public class DebtController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    @Transactional
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         Long uid = currentUser.getUserId();
         return repo.findByIdAndUserId(id, uid).map(d -> {
+            // Unlink any adhoc expenses that pointed to this debt (so they survive as plain expenses)
+            expenseRepo.unlinkFromDebtForUser(id, uid);
             repo.delete(d);
             return ResponseEntity.noContent().<Void>build();
         }).orElse(ResponseEntity.notFound().build());

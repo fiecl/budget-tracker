@@ -3,6 +3,7 @@ package com.budget.app.controller;
 import com.budget.app.entity.Expense;
 import com.budget.app.entity.SavingTransaction;
 import com.budget.app.entity.TransactionType;
+import com.budget.app.repository.DebtRepository;
 import com.budget.app.repository.ExpenseRepository;
 import com.budget.app.repository.SavingRepository;
 import com.budget.app.repository.SavingTransactionRepository;
@@ -26,6 +27,7 @@ public class ExpenseController {
     private final ExpenseRepository repo;
     private final SavingTransactionRepository txnRepo;
     private final SavingRepository savingRepo;
+    private final DebtRepository debtRepo;
     private final CurrentUserService currentUser;
 
     @GetMapping
@@ -57,6 +59,17 @@ public class ExpenseController {
             savingId = null;
         }
 
+        // Validate the debt link belongs to this user (ignore it if not)
+        if (e.getDebtId() != null && !debtRepo.existsByIdAndUserId(e.getDebtId(), uid)) {
+            e.setDebtId(null);
+        }
+
+        // Monthly bill and debt are mutually exclusive — they cover the same "fixed obligation"
+        // slot in the Monthly Net calculation. If both are set, prefer debt (it was explicit).
+        if (e.getMonthlyBillId() != null && e.getDebtId() != null) {
+            e.setMonthlyBillId(null);
+        }
+
         Expense saved = repo.save(e);
 
         if (savingId != null) {
@@ -78,6 +91,18 @@ public class ExpenseController {
                 newSavingId = null;
             }
 
+            // Validate incoming debtId
+            Long newDebtId = e.getDebtId();
+            if (newDebtId != null && !debtRepo.existsByIdAndUserId(newDebtId, uid)) {
+                newDebtId = null;
+            }
+
+            // Mutually exclusive: debt wins over bill if both are set
+            Long newBillId = e.getMonthlyBillId();
+            if (newBillId != null && newDebtId != null) {
+                newBillId = null;
+            }
+
             Long oldSavingId = existing.getSavingId();
             Long oldTxnId = existing.getLinkedTransactionId();
 
@@ -86,7 +111,8 @@ public class ExpenseController {
             existing.setAmount(e.getAmount());
             existing.setCategory(e.getCategory());
             existing.setExpenseDate(e.getExpenseDate());
-            existing.setMonthlyBillId(e.getMonthlyBillId());
+            existing.setMonthlyBillId(newBillId);
+            existing.setDebtId(newDebtId);
             existing.setSavingId(newSavingId);
 
             // Sync the linked SavingTransaction

@@ -101,7 +101,57 @@
           <span class="font-medium text-amber-800 dark:text-amber-300">+ Unlinked adhoc expenses</span>
           <span class="font-semibold text-amber-700 dark:text-amber-400">{{ formatMoney(m.unlinkedExpenses) }}</span>
         </div>
-        <div class="text-xs text-amber-700 dark:text-amber-400 mt-1">Added on top — not covered by any bill's budget.</div>
+        <div class="text-xs text-amber-700 dark:text-amber-400 mt-1">Added on top — not covered by any bill or debt's budget.</div>
+      </div>
+    }
+  </div>
+</section>
+}
+
+<!-- Debt budget vs linked spend breakdown -->
+@if (m.debtBreakdown && m.debtBreakdown.length > 0) {
+<section class="card mb-6">
+  <div class="mb-4">
+    <h2 class="section-title flex items-center gap-2">
+      <svg class="w-5 h-5 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+      </svg>
+      Debts — Planned vs. Actual
+    </h2>
+    <p class="text-xs text-slate-500 dark:text-slate-400">
+      Linked expenses count <strong>against</strong> the planned debt payment, not on top. Overpayments (like early payoff) show as overage.
+    </p>
+  </div>
+  <div class="space-y-3">
+    @for (row of m.debtBreakdown; track row.debtId) {
+      <div class="rounded-xl p-3 border"
+           [ngClass]="row.overBudget
+             ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-700'
+             : 'bg-slate-50 dark:bg-slate-700/40 border-slate-100 dark:border-slate-600'">
+        <div class="flex items-center justify-between mb-1 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-slate-800 dark:text-slate-100">💳 {{ row.debtName }}</span>
+            <span class="pill">{{ row.category }}</span>
+            @if (row.overBudget) {
+              <span class="pill bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">Extra payment</span>
+            }
+          </div>
+          <div class="text-right">
+            <div class="font-semibold text-slate-800 dark:text-slate-100">
+              {{ formatMoney(row.effective) }}
+              <span class="text-xs font-normal text-slate-500 dark:text-slate-400">deducted</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 mb-1 flex justify-between">
+          <span>Paid (linked): <strong class="text-rose-700 dark:text-rose-400">{{ formatMoney(row.linkedSpent) }}</strong></span>
+          <span>Planned: <strong>{{ formatMoney(row.budget) }}</strong></span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
+          <div class="h-full"
+               [ngClass]="row.overBudget ? 'bg-gradient-to-r from-amber-400 to-amber-600' : 'bg-gradient-to-r from-rose-400 to-rose-600'"
+               [style.width.%]="percent(row.linkedSpent, row.budget)"></div>
+        </div>
       </div>
     }
   </div>
@@ -142,7 +192,7 @@
       </div>
       <div class="col-span-12 sm:col-span-6 flex flex-col">
         <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional — avoids double-counting)</span></label>
-        <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId">
+        <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId" (ngModelChange)="onExpenseBillChange()">
           <option [ngValue]="null">— Not linked (adhoc) —</option>
           @for (b of bills(); track b.id) {
             <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
@@ -150,6 +200,15 @@
         </select>
       </div>
       <div class="col-span-12 sm:col-span-6 flex flex-col">
+        <label class="label">Link to a debt payment <span class="text-slate-400 normal-case font-normal">(optional — avoids double-counting)</span></label>
+        <select class="input mt-auto" [(ngModel)]="newExpense.debtId" (ngModelChange)="onExpenseDebtChange()">
+          <option [ngValue]="null">— Not a debt payment —</option>
+          @for (d of debts(); track d.id) {
+            <option [ngValue]="d.id">💳 {{ d.name }} ({{ formatMoney(d.amount) }}/mo)</option>
+          }
+        </select>
+      </div>
+      <div class="col-span-12 flex flex-col">
         <label class="label">Deduct from savings <span class="text-slate-400 normal-case font-normal">(optional — auto-creates a withdrawal)</span></label>
         <select class="input mt-auto" [(ngModel)]="newExpense.savingId">
           <option [ngValue]="null">— Don't touch savings —</option>
@@ -175,6 +234,11 @@
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
                   </svg>
                   {{ linkedBill }}
+                </span>
+              }
+              @if (debtNameFor(e.debtId); as linkedDebt) {
+                <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300" [title]="'Counts against ' + linkedDebt + ' debt payment'">
+                  💳 {{ linkedDebt }}
                 </span>
               }
               @if (savingNameFor(e.savingId); as linkedSaving) {
