@@ -62,6 +62,10 @@ export class MonthlyComponent implements OnInit {
   categoriesAll = signal<Category[]>([]);
   expenseCategories = computed(() => this.categoriesAll().filter(c => c.type === 'EXPENSE').map(c => c.name));
 
+  // Active-only filters for the link dropdowns (bills that haven't ended; debts not yet paid off)
+  activeBills = computed(() => this.bills().filter(b => !b.effectiveTo || Date.parse(b.effectiveTo) >= Date.now()));
+  activeDebts = computed(() => this.debts().filter(d => (d.remainingMonths ?? 0) > 0));
+
   expensesByCategoryArray = computed(() => {
     const m = this.monthly();
     if (!m?.expensesByCategory) return [];

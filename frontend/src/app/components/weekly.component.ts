@@ -46,6 +46,10 @@ export class WeeklyComponent implements OnInit {
   categoriesAll = signal<Category[]>([]);
   expenseCategories = computed(() => this.categoriesAll().filter(c => c.type === 'EXPENSE').map(c => c.name));
 
+  // Active-only filters for the link dropdowns
+  activeBills = computed(() => this.bills().filter(b => !b.effectiveTo || Date.parse(b.effectiveTo) >= Date.now()));
+  activeDebts = computed(() => this.debts().filter(d => (d.remainingMonths ?? 0) > 0));
+
   // Historical horizon
   historyWeeks = signal(8);
 

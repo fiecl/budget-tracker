@@ -133,6 +133,8 @@ export class DashboardComponent implements OnInit {
   }
   activeSalaries = computed(() => this.salaries().filter(s => this.isActive(s)));
   activeBills = computed(() => this.bills().filter(b => this.isActive(b)));
+  /** Only debts that are still being paid: remainingMonths > 0 (end date in the future). */
+  activeDebts = computed(() => this.debts().filter(d => (d.remainingMonths ?? 0) > 0));
 
   savingsByBankArray = computed(() => {
     const s = this.summary();
@@ -458,39 +460,52 @@ export class DashboardComponent implements OnInit {
     return s ? `${s.bankName} · ${s.category}` : '';
   }
 
+  /** Shared delete helper: wraps API delete with error surfacing. */
+  private doDelete(label: string, delete$: import('rxjs').Observable<void>) {
+    this.error.set(null);
+    delete$.subscribe({
+      next: () => this.refresh(),
+      error: (e) => {
+        console.error(`Failed to delete ${label}`, e);
+        const msg = e?.error?.error || e?.error?.message || `Could not delete ${label}. Please try again.`;
+        this.error.set(msg);
+      },
+    });
+  }
+
   removeSalary(s: Salary) {
     this.askConfirm(
       'Remove salary source?',
       `"${s.source}" will be permanently removed from every month, including history. This can't be undone.`,
-      () => { if (s.id != null) this.api.deleteSalary(s.id).subscribe(() => this.refresh()); }
+      () => { if (s.id != null) this.doDelete(`salary "${s.source}"`, this.api.deleteSalary(s.id)); }
     );
   }
   removeDebt(d: Debt) {
     this.askConfirm(
       'Remove debt?',
-      `"${d.name}" will be permanently removed. This can't be undone.`,
-      () => { if (d.id != null) this.api.deleteDebt(d.id).subscribe(() => this.refresh()); }
+      `"${d.name}" will be permanently removed, and any linked adhoc expenses will be unlinked (they'll stay as plain expenses). This can't be undone.`,
+      () => { if (d.id != null) this.doDelete(`debt "${d.name}"`, this.api.deleteDebt(d.id)); }
     );
   }
   removeSaving(s: Saving) {
     this.askConfirm(
       'Remove savings account?',
       `"${s.bankName} · ${s.category}" will be permanently removed along with ALL its transactions. This can't be undone.`,
-      () => { if (s.id != null) this.api.deleteSaving(s.id).subscribe(() => this.refresh()); }
+      () => { if (s.id != null) this.doDelete(`savings account "${s.bankName}"`, this.api.deleteSaving(s.id)); }
     );
   }
   removeExpense(e: Expense) {
     this.askConfirm(
       'Remove expense?',
       `"${e.name}" will be permanently removed.`,
-      () => { if (e.id != null) this.api.deleteExpense(e.id).subscribe(() => this.refresh()); }
+      () => { if (e.id != null) this.doDelete(`expense "${e.name}"`, this.api.deleteExpense(e.id)); }
     );
   }
   removeBill(b: MonthlyBill) {
     this.askConfirm(
       'Remove monthly bill?',
       `"${b.name}" will be permanently removed from every month, and any linked adhoc expenses will be unlinked (they'll stay as plain expenses). This can't be undone.`,
-      () => { if (b.id != null) this.api.deleteMonthlyBill(b.id).subscribe(() => this.refresh()); }
+      () => { if (b.id != null) this.doDelete(`bill "${b.name}"`, this.api.deleteMonthlyBill(b.id)); }
     );
   }
 

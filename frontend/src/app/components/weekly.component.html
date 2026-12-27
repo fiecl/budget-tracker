@@ -180,7 +180,7 @@ Target: {{ formatMoney(w.target) }}
       <label class="label">Link to a monthly bill <span class="text-slate-400 normal-case font-normal">(optional)</span></label>
       <select class="input mt-auto" [(ngModel)]="newExpense.monthlyBillId" (ngModelChange)="onExpenseBillChange()">
         <option [ngValue]="null">— Not linked (adhoc) —</option>
-        @for (b of bills(); track trackById($index, b)) {
+        @for (b of activeBills(); track trackById($index, b)) {
           <option [ngValue]="b.id">{{ b.name }} ({{ formatMoney(b.amount) }}/mo)</option>
         }
       </select>
@@ -189,7 +189,7 @@ Target: {{ formatMoney(w.target) }}
       <label class="label">Link to a debt payment <span class="text-slate-400 normal-case font-normal">(optional)</span></label>
       <select class="input mt-auto" [(ngModel)]="newExpense.debtId" (ngModelChange)="onExpenseDebtChange()">
         <option [ngValue]="null">— Not a debt payment —</option>
-        @for (d of debts(); track d.id) {
+        @for (d of activeDebts(); track d.id) {
           <option [ngValue]="d.id">💳 {{ d.name }} ({{ formatMoney(d.amount) }}/mo)</option>
         }
       </select>
